@@ -1,0 +1,128 @@
+{
+  "Enabled": true,
+  "CheckIntervalMinutes": 15,
+  "SslExpiryWarningDays": 14,
+  "AlertCooldownMinutes": 60,
+  "NotifyTelegram": true,
+  "MonitorLanDevices": true,
+  "LanActivePingSweep": true,
+  "EnableFastArpGuard": true,
+  "FastArpIntervalSeconds": 30,
+  "IgnoreRandomizedMacAlerts": false,
+  "SyncAlertsToIncidents": true,
+  "PinnedGatewayIp": "172.20.10.1",
+  "PinnedGatewayMac": "F2-C7-25-3B-C2-64",
+  "PortTargets": [
+    {
+      "Id": "8442c09e99314af787cb33e6ee044779",
+      "Name": "LAPTOP-GSBALD78",
+      "HostAddress": "172.20.10.2",
+      "HasBaseline": true,
+      "BaselinePorts": [],
+      "AddedAtVn": "17/12 09:15:25"
+    },
+    {
+      "Id": "a6afbbdf2a4f4c7a8984cc3ec571be9c",
+      "Name": "LAPTOP-GSBALD78.lan (192.168.1.197)",
+      "HostAddress": "192.168.1.197",
+      "HasBaseline": true,
+      "BaselinePorts": [
+        135,
+        139,
+        445
+      ],
+      "AddedAtVn": "17/12 11:05:59"
+    }
+  ],
+  "SslTargets": [
+    {
+      "Id": "b028975fd82342fe84da6392d718b973",
+      "Name": "yu tube",
+      "Url": "https://www.youtube.com/",
+      "AddedAtVn": "24/12 20:26:10"
+    }
+  ],
+  "LanBaselineDevices": [
+    {
+      "IpAddress": "192.168.1.29",
+      "MacAddress": "70-08-94-95-00-19",
+      "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+      "Vendor": "",
+      "IsRandomizedMac": false,
+      "IsGateway": false,
+      "Notes": "",
+      "AddedAtVn": "17/12 12:44:18"
+    },
+    {
+      "IpAddress": "192.168.1.35",
+      "MacAddress": "5A-B3-F4-96-8D-31",
+      "Hostname": "Thi\u1EBFt b\u1ECB m\u1EA1ng LAN",
+      "Vendor": "",
+      "IsRandomizedMac": false,
+      "IsGateway": false,
+      "Notes": "",
+      "AddedAtVn": "17/12 12:44:18"
+    },
+    {
+      "IpAddress": "192.168.1.43",
+      "MacAddress": "04-33-85-6F-D8-EE",
+      "Hostname": "Thi\u1EBFt b\u1ECB m\u1EA1ng LAN",
+      "Vendor": "",
+      "IsRandomizedMac": false,
+      "IsGateway": false,
+      "Notes": "",
+      "AddedAtVn": "17/12 12:44:18"
+    },
+    {
+      "IpAddress": "192.168.1.52",
+      "MacAddress": "FE-97-17-99-77-72",
+      "Hostname": "S25-Ultra-cua-Bao.lan",
+      "Vendor": "",
+      "IsRandomizedMac": false,
+      "IsGateway": false,
+      "Notes": "",
+      "AddedAtVn": "17/12 12:44:18"
+    },
+    {
+      "IpAddress": "192.168.1.54",
+      "MacAddress": "5E-B2-53-2D-28-73",
+      "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+      "Vendor": "",
+      "IsRandomizedMac": false,
+      "IsGateway": false,
+      "Notes": "",
+      "AddedAtVn": "17/12 12:44:18"
+    },
+    {
+      "IpAddress": "192.168.1.78",
+      "MacAddress": "22-A4-EA-05-3A-B2",
+      "Hostname": "Xiaomi-15.lan",
+      "Vendor": "",
+      "IsRandomizedMac": false,
+      "IsGateway": false,
+      "Notes": "",
+      "AddedAtVn": "17/12 12:44:18"
+    },
+    {
+      "IpAddress": "192.168.1.88",
+      "MacAddress": "A8-41-F4-58-AA-05",
+      "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+      "Vendor": "",
+      "IsRandomizedMac": false,
+      "IsGateway": false,
+      "Notes": "",
+      "AddedAtVn": "17/12 12:44:18"
+    },
+    {
+      "IpAddress": "192.168.1.212",
+      "MacAddress": "96-AA-95-5A-C9-1E",
+      "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+      "Vendor": "MAC ng\u1EABu nhi\u00EAn (Private Wi-Fi)",
+      "IsRandomizedMac": true,
+      "IsGateway": false,
+      "Notes": "",
+      "AddedAtVn": "18/12 10:56:47"
+    }
+  ],
+  "BannedMacDevices": []
+}

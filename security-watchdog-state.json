@@ -1,0 +1,971 @@
+{
+  "LastCheckedAtUtc": "2026-12-29T12:55:35.6110302Z",
+  "LastCheckedAtVn": "29/12 19:55:35",
+  "LastFastArpCheckUtc": "2026-12-29T13:05:10.791072Z",
+  "LastRunTrigger": "T\u1EF1 \u0111\u1ED9ng \u0111\u1ECBnh k\u1EF3",
+  "LastRunDurationMs": 3872,
+  "TotalRunsCount": 47,
+  "PortResults": [
+    {
+      "TargetId": "8442c09e99314af787cb33e6ee044779",
+      "TargetName": "LAPTOP-GSBALD78",
+      "HostAddress": "172.20.10.2",
+      "CheckedAtVn": "29/12 19:55:36",
+      "Status": "OK",
+      "OpenPorts": [],
+      "NewlyOpenedPorts": [],
+      "HighRiskOpenPorts": [],
+      "Summary": "Kh\u1EDBp Baseline (0 c\u1ED5ng m\u1EDF)"
+    },
+    {
+      "TargetId": "a6afbbdf2a4f4c7a8984cc3ec571be9c",
+      "TargetName": "LAPTOP-GSBALD78.lan (192.168.1.197)",
+      "HostAddress": "192.168.1.197",
+      "CheckedAtVn": "29/12 19:55:37",
+      "Status": "OK",
+      "OpenPorts": [
+        135,
+        139,
+        445
+      ],
+      "NewlyOpenedPorts": [],
+      "HighRiskOpenPorts": [
+        135,
+        139,
+        445
+      ],
+      "Summary": "Kh\u1EDBp Baseline (3 c\u1ED5ng m\u1EDF)"
+    }
+  ],
+  "SslResults": [
+    {
+      "TargetId": "b028975fd82342fe84da6392d718b973",
+      "TargetName": "yu tube",
+      "Url": "https://www.youtube.com/",
+      "CheckedAtVn": "29/12 19:55:37",
+      "Status": "OK",
+      "StatusCode": 200,
+      "ResponseTimeMs": 302.2,
+      "HasSsl": true,
+      "SslDaysRemaining": 54,
+      "SslValidToVn": "22/02/2027",
+      "SslIssuer": "CN=WR2, O=Google Trust Services, C=US",
+      "LeakHeadersCount": 1,
+      "MissingSecurityHeadersCount": 1,
+      "Summary": "HTTP 200 (302,2 ms) \u2022 SSL c\u00F2n 54 ng\u00E0y"
+    }
+  ],
+  "LanResult": {
+    "CheckedAtVn": "29/12 20:05:10",
+    "LastFastArpCheckVn": "29/12 20:05:10",
+    "Status": "Critical",
+    "GatewayIp": "192.168.1.1",
+    "PinnedGatewayMac": "F2-C7-25-3B-C2-64",
+    "CurrentGatewayMac": "6C-11-BA-E4-43-34",
+    "GatewayStatus": "C\u1EA2NH B\u00C1O: \u0110\u1ED4I MAC GATEWAY!",
+    "BaselineCount": 8,
+    "CurrentDetectedCount": 26,
+    "RogueCount": 22,
+    "MacChangedCount": 2,
+    "DuplicateMacMitmCount": 0,
+    "BannedDetectedCount": 0,
+    "RandomizedMacCount": 13,
+    "Summary": "C\u1EA3nh b\u00E1o LAN/ARP: \u0110\u1ED4I MAC GATEWAY, 22 thi\u1EBFt b\u1ECB l\u1EA1!",
+    "Findings": [
+      {
+        "CategoryCode": "GATEWAY_MAC_CHANGED",
+        "IpAddress": "192.168.1.1",
+        "MacAddress": "6C-11-BA-E4-43-34",
+        "ExpectedMac": "F2-C7-25-3B-C2-64",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "H\u00E3ng kh\u00E1c",
+        "IsRandomizedMac": false,
+        "RelatedIps": "192.168.1.1",
+        "ChangeType": "\u0110\u1ED5i MAC Gateway (192.168.1.1) so v\u1EDBi MAC \u0111\u00E3 kh\u00F3a \u2014 nghi gi\u1EA3 m\u1EA1o Router (MITM)!",
+        "Severity": "Critical"
+      },
+      {
+        "CategoryCode": "MAC_CHANGED",
+        "IpAddress": "192.168.1.78",
+        "MacAddress": "70-08-94-AE-DF-93",
+        "ExpectedMac": "22-A4-EA-05-3A-B2",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "H\u00E3ng kh\u00E1c",
+        "IsRandomizedMac": false,
+        "RelatedIps": "",
+        "ChangeType": "\u0110\u1ED5i \u0111\u1ECBa ch\u1EC9 MAC tr\u00EAn IP \u0111\u00E3 l\u01B0u (Nghi ARP/MAC Spoofing)",
+        "Severity": "Critical"
+      },
+      {
+        "CategoryCode": "ROGUE_MAC",
+        "IpAddress": "192.168.1.12",
+        "MacAddress": "C8-A3-E8-55-61-DB",
+        "ExpectedMac": "Ch\u01B0a c\u00F3 trong Kho MAC Tin c\u1EADy",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "H\u00E3ng kh\u00E1c",
+        "IsRandomizedMac": false,
+        "RelatedIps": "",
+        "ChangeType": "Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c)",
+        "Severity": "Warning"
+      },
+      {
+        "CategoryCode": "ROGUE_MAC",
+        "IpAddress": "192.168.1.126",
+        "MacAddress": "EE-BC-89-DD-29-5E",
+        "ExpectedMac": "Ch\u01B0a c\u00F3 trong Kho MAC Tin c\u1EADy",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "MAC ng\u1EABu nhi\u00EAn (Private Wi-Fi)",
+        "IsRandomizedMac": true,
+        "RelatedIps": "",
+        "ChangeType": "Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi)",
+        "Severity": "Warning"
+      },
+      {
+        "CategoryCode": "ROGUE_MAC",
+        "IpAddress": "192.168.1.14",
+        "MacAddress": "7A-91-A8-8E-6B-E8",
+        "ExpectedMac": "Ch\u01B0a c\u00F3 trong Kho MAC Tin c\u1EADy",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "MAC ng\u1EABu nhi\u00EAn (Private Wi-Fi)",
+        "IsRandomizedMac": true,
+        "RelatedIps": "",
+        "ChangeType": "Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi)",
+        "Severity": "Warning"
+      },
+      {
+        "CategoryCode": "ROGUE_MAC",
+        "IpAddress": "192.168.1.140",
+        "MacAddress": "50-BB-B5-FE-B1-B8",
+        "ExpectedMac": "Ch\u01B0a c\u00F3 trong Kho MAC Tin c\u1EADy",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "H\u00E3ng kh\u00E1c",
+        "IsRandomizedMac": false,
+        "RelatedIps": "",
+        "ChangeType": "Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c)",
+        "Severity": "Warning"
+      },
+      {
+        "CategoryCode": "ROGUE_MAC",
+        "IpAddress": "192.168.1.166",
+        "MacAddress": "FE-21-76-F6-CE-5E",
+        "ExpectedMac": "Ch\u01B0a c\u00F3 trong Kho MAC Tin c\u1EADy",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "MAC ng\u1EABu nhi\u00EAn (Private Wi-Fi)",
+        "IsRandomizedMac": true,
+        "RelatedIps": "",
+        "ChangeType": "Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi)",
+        "Severity": "Warning"
+      },
+      {
+        "CategoryCode": "ROGUE_MAC",
+        "IpAddress": "192.168.1.169",
+        "MacAddress": "70-08-94-A0-6B-53",
+        "ExpectedMac": "Ch\u01B0a c\u00F3 trong Kho MAC Tin c\u1EADy",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "H\u00E3ng kh\u00E1c",
+        "IsRandomizedMac": false,
+        "RelatedIps": "",
+        "ChangeType": "Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c)",
+        "Severity": "Warning"
+      },
+      {
+        "CategoryCode": "ROGUE_MAC",
+        "IpAddress": "192.168.1.197",
+        "MacAddress": "C8-8A-9A-D8-21-06",
+        "ExpectedMac": "Ch\u01B0a c\u00F3 trong Kho MAC Tin c\u1EADy",
+        "Hostname": "LAPTOP-GSBALD78",
+        "Vendor": "H\u00E3ng kh\u00E1c",
+        "IsRandomizedMac": false,
+        "RelatedIps": "",
+        "ChangeType": "Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c)",
+        "Severity": "Warning"
+      },
+      {
+        "CategoryCode": "ROGUE_MAC",
+        "IpAddress": "192.168.1.199",
+        "MacAddress": "9E-1F-5D-7E-0F-D7",
+        "ExpectedMac": "Ch\u01B0a c\u00F3 trong Kho MAC Tin c\u1EADy",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "MAC ng\u1EABu nhi\u00EAn (Private Wi-Fi)",
+        "IsRandomizedMac": true,
+        "RelatedIps": "",
+        "ChangeType": "Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi)",
+        "Severity": "Warning"
+      },
+      {
+        "CategoryCode": "ROGUE_MAC",
+        "IpAddress": "192.168.1.207",
+        "MacAddress": "70-08-94-14-70-87",
+        "ExpectedMac": "Ch\u01B0a c\u00F3 trong Kho MAC Tin c\u1EADy",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "H\u00E3ng kh\u00E1c",
+        "IsRandomizedMac": false,
+        "RelatedIps": "",
+        "ChangeType": "Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c)",
+        "Severity": "Warning"
+      },
+      {
+        "CategoryCode": "ROGUE_MAC",
+        "IpAddress": "192.168.1.214",
+        "MacAddress": "78-33-C6-46-96-DC",
+        "ExpectedMac": "Ch\u01B0a c\u00F3 trong Kho MAC Tin c\u1EADy",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "H\u00E3ng kh\u00E1c",
+        "IsRandomizedMac": false,
+        "RelatedIps": "",
+        "ChangeType": "Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c)",
+        "Severity": "Warning"
+      },
+      {
+        "CategoryCode": "ROGUE_MAC",
+        "IpAddress": "192.168.1.23",
+        "MacAddress": "66-16-48-A2-9D-81",
+        "ExpectedMac": "Ch\u01B0a c\u00F3 trong Kho MAC Tin c\u1EADy",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "MAC ng\u1EABu nhi\u00EAn (Private Wi-Fi)",
+        "IsRandomizedMac": true,
+        "RelatedIps": "",
+        "ChangeType": "Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi)",
+        "Severity": "Warning"
+      },
+      {
+        "CategoryCode": "ROGUE_MAC",
+        "IpAddress": "192.168.1.234",
+        "MacAddress": "14-2E-43-21-6C-71",
+        "ExpectedMac": "Ch\u01B0a c\u00F3 trong Kho MAC Tin c\u1EADy",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "H\u00E3ng kh\u00E1c",
+        "IsRandomizedMac": false,
+        "RelatedIps": "",
+        "ChangeType": "Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c)",
+        "Severity": "Warning"
+      },
+      {
+        "CategoryCode": "ROGUE_MAC",
+        "IpAddress": "192.168.1.236",
+        "MacAddress": "82-D5-57-D5-D2-E8",
+        "ExpectedMac": "Ch\u01B0a c\u00F3 trong Kho MAC Tin c\u1EADy",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "MAC ng\u1EABu nhi\u00EAn (Private Wi-Fi)",
+        "IsRandomizedMac": true,
+        "RelatedIps": "",
+        "ChangeType": "Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi)",
+        "Severity": "Warning"
+      },
+      {
+        "CategoryCode": "ROGUE_MAC",
+        "IpAddress": "192.168.1.238",
+        "MacAddress": "14-2E-43-21-6C-75",
+        "ExpectedMac": "Ch\u01B0a c\u00F3 trong Kho MAC Tin c\u1EADy",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "H\u00E3ng kh\u00E1c",
+        "IsRandomizedMac": false,
+        "RelatedIps": "",
+        "ChangeType": "Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c)",
+        "Severity": "Warning"
+      },
+      {
+        "CategoryCode": "ROGUE_MAC",
+        "IpAddress": "192.168.1.246",
+        "MacAddress": "70-08-94-7C-60-8F",
+        "ExpectedMac": "Ch\u01B0a c\u00F3 trong Kho MAC Tin c\u1EADy",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "H\u00E3ng kh\u00E1c",
+        "IsRandomizedMac": false,
+        "RelatedIps": "",
+        "ChangeType": "Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c)",
+        "Severity": "Warning"
+      },
+      {
+        "CategoryCode": "ROGUE_MAC",
+        "IpAddress": "192.168.1.30",
+        "MacAddress": "1E-0C-B7-CF-6C-02",
+        "ExpectedMac": "Ch\u01B0a c\u00F3 trong Kho MAC Tin c\u1EADy",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "MAC ng\u1EABu nhi\u00EAn (Private Wi-Fi)",
+        "IsRandomizedMac": true,
+        "RelatedIps": "",
+        "ChangeType": "Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi)",
+        "Severity": "Warning"
+      },
+      {
+        "CategoryCode": "ROGUE_MAC",
+        "IpAddress": "192.168.1.40",
+        "MacAddress": "8A-B4-CA-78-F4-0F",
+        "ExpectedMac": "Ch\u01B0a c\u00F3 trong Kho MAC Tin c\u1EADy",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "MAC ng\u1EABu nhi\u00EAn (Private Wi-Fi)",
+        "IsRandomizedMac": true,
+        "RelatedIps": "",
+        "ChangeType": "Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi)",
+        "Severity": "Warning"
+      },
+      {
+        "CategoryCode": "ROGUE_MAC",
+        "IpAddress": "192.168.1.53",
+        "MacAddress": "70-08-94-3F-CE-DB",
+        "ExpectedMac": "Ch\u01B0a c\u00F3 trong Kho MAC Tin c\u1EADy",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "H\u00E3ng kh\u00E1c",
+        "IsRandomizedMac": false,
+        "RelatedIps": "",
+        "ChangeType": "Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c)",
+        "Severity": "Warning"
+      },
+      {
+        "CategoryCode": "ROGUE_MAC",
+        "IpAddress": "192.168.1.55",
+        "MacAddress": "1E-23-79-94-BE-46",
+        "ExpectedMac": "Ch\u01B0a c\u00F3 trong Kho MAC Tin c\u1EADy",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "MAC ng\u1EABu nhi\u00EAn (Private Wi-Fi)",
+        "IsRandomizedMac": true,
+        "RelatedIps": "",
+        "ChangeType": "Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi)",
+        "Severity": "Warning"
+      },
+      {
+        "CategoryCode": "ROGUE_MAC",
+        "IpAddress": "192.168.1.61",
+        "MacAddress": "72-D8-D4-54-F7-78",
+        "ExpectedMac": "Ch\u01B0a c\u00F3 trong Kho MAC Tin c\u1EADy",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "MAC ng\u1EABu nhi\u00EAn (Private Wi-Fi)",
+        "IsRandomizedMac": true,
+        "RelatedIps": "",
+        "ChangeType": "Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi)",
+        "Severity": "Warning"
+      },
+      {
+        "CategoryCode": "ROGUE_MAC",
+        "IpAddress": "192.168.1.65",
+        "MacAddress": "1A-C0-D1-FE-D7-9C",
+        "ExpectedMac": "Ch\u01B0a c\u00F3 trong Kho MAC Tin c\u1EADy",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "MAC ng\u1EABu nhi\u00EAn (Private Wi-Fi)",
+        "IsRandomizedMac": true,
+        "RelatedIps": "",
+        "ChangeType": "Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi)",
+        "Severity": "Warning"
+      },
+      {
+        "CategoryCode": "ROGUE_MAC",
+        "IpAddress": "192.168.1.81",
+        "MacAddress": "2A-E8-CC-E3-15-73",
+        "ExpectedMac": "Ch\u01B0a c\u00F3 trong Kho MAC Tin c\u1EADy",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "MAC ng\u1EABu nhi\u00EAn (Private Wi-Fi)",
+        "IsRandomizedMac": true,
+        "RelatedIps": "",
+        "ChangeType": "Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi)",
+        "Severity": "Warning"
+      }
+    ],
+    "CurrentDevices": [
+      {
+        "IpAddress": "192.168.1.1",
+        "MacAddress": "6C-11-BA-E4-43-34",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "H\u00E3ng kh\u00E1c",
+        "IsRandomizedMac": false,
+        "IsGateway": true,
+        "Notes": "",
+        "AddedAtVn": "29/12 20:05:10"
+      },
+      {
+        "IpAddress": "192.168.1.12",
+        "MacAddress": "C8-A3-E8-55-61-DB",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "H\u00E3ng kh\u00E1c",
+        "IsRandomizedMac": false,
+        "IsGateway": false,
+        "Notes": "",
+        "AddedAtVn": "29/12 20:05:10"
+      },
+      {
+        "IpAddress": "192.168.1.126",
+        "MacAddress": "EE-BC-89-DD-29-5E",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "MAC ng\u1EABu nhi\u00EAn (Private Wi-Fi)",
+        "IsRandomizedMac": true,
+        "IsGateway": false,
+        "Notes": "",
+        "AddedAtVn": "29/12 20:05:10"
+      },
+      {
+        "IpAddress": "192.168.1.14",
+        "MacAddress": "7A-91-A8-8E-6B-E8",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "MAC ng\u1EABu nhi\u00EAn (Private Wi-Fi)",
+        "IsRandomizedMac": true,
+        "IsGateway": false,
+        "Notes": "",
+        "AddedAtVn": "29/12 20:05:10"
+      },
+      {
+        "IpAddress": "192.168.1.140",
+        "MacAddress": "50-BB-B5-FE-B1-B8",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "H\u00E3ng kh\u00E1c",
+        "IsRandomizedMac": false,
+        "IsGateway": false,
+        "Notes": "",
+        "AddedAtVn": "29/12 20:05:10"
+      },
+      {
+        "IpAddress": "192.168.1.166",
+        "MacAddress": "FE-21-76-F6-CE-5E",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "MAC ng\u1EABu nhi\u00EAn (Private Wi-Fi)",
+        "IsRandomizedMac": true,
+        "IsGateway": false,
+        "Notes": "",
+        "AddedAtVn": "29/12 20:05:10"
+      },
+      {
+        "IpAddress": "192.168.1.169",
+        "MacAddress": "70-08-94-A0-6B-53",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "H\u00E3ng kh\u00E1c",
+        "IsRandomizedMac": false,
+        "IsGateway": false,
+        "Notes": "",
+        "AddedAtVn": "29/12 20:05:10"
+      },
+      {
+        "IpAddress": "192.168.1.197",
+        "MacAddress": "C8-8A-9A-D8-21-06",
+        "Hostname": "LAPTOP-GSBALD78",
+        "Vendor": "H\u00E3ng kh\u00E1c",
+        "IsRandomizedMac": false,
+        "IsGateway": false,
+        "Notes": "",
+        "AddedAtVn": "29/12 20:05:10"
+      },
+      {
+        "IpAddress": "192.168.1.199",
+        "MacAddress": "9E-1F-5D-7E-0F-D7",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "MAC ng\u1EABu nhi\u00EAn (Private Wi-Fi)",
+        "IsRandomizedMac": true,
+        "IsGateway": false,
+        "Notes": "",
+        "AddedAtVn": "29/12 20:05:10"
+      },
+      {
+        "IpAddress": "192.168.1.207",
+        "MacAddress": "70-08-94-14-70-87",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "H\u00E3ng kh\u00E1c",
+        "IsRandomizedMac": false,
+        "IsGateway": false,
+        "Notes": "",
+        "AddedAtVn": "29/12 20:05:10"
+      },
+      {
+        "IpAddress": "192.168.1.214",
+        "MacAddress": "78-33-C6-46-96-DC",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "H\u00E3ng kh\u00E1c",
+        "IsRandomizedMac": false,
+        "IsGateway": false,
+        "Notes": "",
+        "AddedAtVn": "29/12 20:05:10"
+      },
+      {
+        "IpAddress": "192.168.1.23",
+        "MacAddress": "66-16-48-A2-9D-81",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "MAC ng\u1EABu nhi\u00EAn (Private Wi-Fi)",
+        "IsRandomizedMac": true,
+        "IsGateway": false,
+        "Notes": "",
+        "AddedAtVn": "29/12 20:05:10"
+      },
+      {
+        "IpAddress": "192.168.1.234",
+        "MacAddress": "14-2E-43-21-6C-71",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "H\u00E3ng kh\u00E1c",
+        "IsRandomizedMac": false,
+        "IsGateway": false,
+        "Notes": "",
+        "AddedAtVn": "29/12 20:05:10"
+      },
+      {
+        "IpAddress": "192.168.1.236",
+        "MacAddress": "82-D5-57-D5-D2-E8",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "MAC ng\u1EABu nhi\u00EAn (Private Wi-Fi)",
+        "IsRandomizedMac": true,
+        "IsGateway": false,
+        "Notes": "",
+        "AddedAtVn": "29/12 20:05:10"
+      },
+      {
+        "IpAddress": "192.168.1.238",
+        "MacAddress": "14-2E-43-21-6C-75",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "H\u00E3ng kh\u00E1c",
+        "IsRandomizedMac": false,
+        "IsGateway": false,
+        "Notes": "",
+        "AddedAtVn": "29/12 20:05:10"
+      },
+      {
+        "IpAddress": "192.168.1.246",
+        "MacAddress": "70-08-94-7C-60-8F",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "H\u00E3ng kh\u00E1c",
+        "IsRandomizedMac": false,
+        "IsGateway": false,
+        "Notes": "",
+        "AddedAtVn": "29/12 20:05:10"
+      },
+      {
+        "IpAddress": "192.168.1.30",
+        "MacAddress": "1E-0C-B7-CF-6C-02",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "MAC ng\u1EABu nhi\u00EAn (Private Wi-Fi)",
+        "IsRandomizedMac": true,
+        "IsGateway": false,
+        "Notes": "",
+        "AddedAtVn": "29/12 20:05:10"
+      },
+      {
+        "IpAddress": "192.168.1.40",
+        "MacAddress": "8A-B4-CA-78-F4-0F",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "MAC ng\u1EABu nhi\u00EAn (Private Wi-Fi)",
+        "IsRandomizedMac": true,
+        "IsGateway": false,
+        "Notes": "",
+        "AddedAtVn": "29/12 20:05:10"
+      },
+      {
+        "IpAddress": "192.168.1.52",
+        "MacAddress": "FE-97-17-99-77-72",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "MAC ng\u1EABu nhi\u00EAn (Private Wi-Fi)",
+        "IsRandomizedMac": true,
+        "IsGateway": false,
+        "Notes": "",
+        "AddedAtVn": "29/12 20:05:10"
+      },
+      {
+        "IpAddress": "192.168.1.53",
+        "MacAddress": "70-08-94-3F-CE-DB",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "H\u00E3ng kh\u00E1c",
+        "IsRandomizedMac": false,
+        "IsGateway": false,
+        "Notes": "",
+        "AddedAtVn": "29/12 20:05:10"
+      },
+      {
+        "IpAddress": "192.168.1.55",
+        "MacAddress": "1E-23-79-94-BE-46",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "MAC ng\u1EABu nhi\u00EAn (Private Wi-Fi)",
+        "IsRandomizedMac": true,
+        "IsGateway": false,
+        "Notes": "",
+        "AddedAtVn": "29/12 20:05:10"
+      },
+      {
+        "IpAddress": "192.168.1.61",
+        "MacAddress": "72-D8-D4-54-F7-78",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "MAC ng\u1EABu nhi\u00EAn (Private Wi-Fi)",
+        "IsRandomizedMac": true,
+        "IsGateway": false,
+        "Notes": "",
+        "AddedAtVn": "29/12 20:05:10"
+      },
+      {
+        "IpAddress": "192.168.1.65",
+        "MacAddress": "1A-C0-D1-FE-D7-9C",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "MAC ng\u1EABu nhi\u00EAn (Private Wi-Fi)",
+        "IsRandomizedMac": true,
+        "IsGateway": false,
+        "Notes": "",
+        "AddedAtVn": "29/12 20:05:10"
+      },
+      {
+        "IpAddress": "192.168.1.78",
+        "MacAddress": "70-08-94-AE-DF-93",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "H\u00E3ng kh\u00E1c",
+        "IsRandomizedMac": false,
+        "IsGateway": false,
+        "Notes": "",
+        "AddedAtVn": "29/12 20:05:10"
+      },
+      {
+        "IpAddress": "192.168.1.81",
+        "MacAddress": "2A-E8-CC-E3-15-73",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "MAC ng\u1EABu nhi\u00EAn (Private Wi-Fi)",
+        "IsRandomizedMac": true,
+        "IsGateway": false,
+        "Notes": "",
+        "AddedAtVn": "29/12 20:05:10"
+      },
+      {
+        "IpAddress": "192.168.1.88",
+        "MacAddress": "A8-41-F4-58-AA-05",
+        "Hostname": "Thi\u1EBFt b\u1ECB trong b\u1EA3ng ARP",
+        "Vendor": "H\u00E3ng kh\u00E1c",
+        "IsRandomizedMac": false,
+        "IsGateway": false,
+        "Notes": "",
+        "AddedAtVn": "29/12 20:05:10"
+      }
+    ]
+  },
+  "Events": [
+    {
+      "TimestampVn": "29/12 19:56:09",
+      "Category": "B\u1EA3o v\u1EC7 LAN / ARP",
+      "Severity": "Critical",
+      "TargetName": "M\u1EA1ng LAN N\u1ED9i b\u1ED9",
+      "Title": "KH\u1EA8N C\u1EA4P: \u0110\u1ECBa ch\u1EC9 MAC Router Gateway b\u1ECB thay \u0111\u1ED5i!",
+      "Details": "192.168.1.1 [6C-11-BA-E4-43-34] \u2014 \u0110\u1ED5i MAC Gateway (192.168.1.1) so v\u1EDBi MAC \u0111\u00E3 kh\u00F3a \u2014 nghi gi\u1EA3 m\u1EA1o Router (MITM)!; 192.168.1.78 [70-08-94-AE-DF-93] \u2014 \u0110\u1ED5i \u0111\u1ECBa ch\u1EC9 MAC tr\u00EAn IP \u0111\u00E3 l\u01B0u (Nghi ARP/MAC Spoofing); 192.168.1.12 [C8-A3-E8-55-61-DB] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c); 192.168.1.126 [EE-BC-89-DD-29-5E] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi)",
+      "TelegramSent": false
+    },
+    {
+      "TimestampVn": "29/12 19:55:39",
+      "Category": "B\u1EA3o v\u1EC7 LAN / ARP",
+      "Severity": "Critical",
+      "TargetName": "M\u1EA1ng LAN N\u1ED9i b\u1ED9",
+      "Title": "KH\u1EA8N C\u1EA4P: \u0110\u1ECBa ch\u1EC9 MAC Router Gateway b\u1ECB thay \u0111\u1ED5i!",
+      "Details": "192.168.1.1 [6C-11-BA-E4-43-34] \u2014 \u0110\u1ED5i MAC Gateway (192.168.1.1) so v\u1EDBi MAC \u0111\u00E3 kh\u00F3a \u2014 nghi gi\u1EA3 m\u1EA1o Router (MITM)!; 192.168.1.78 [70-08-94-AE-DF-93] \u2014 \u0110\u1ED5i \u0111\u1ECBa ch\u1EC9 MAC tr\u00EAn IP \u0111\u00E3 l\u01B0u (Nghi ARP/MAC Spoofing); 192.168.1.12 [C8-A3-E8-55-61-DB] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c); 192.168.1.126 [EE-BC-89-DD-29-5E] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi)",
+      "TelegramSent": false
+    },
+    {
+      "TimestampVn": "24/12 21:22:34",
+      "Category": "B\u1EA3o v\u1EC7 LAN / ARP",
+      "Severity": "Critical",
+      "TargetName": "M\u1EA1ng LAN N\u1ED9i b\u1ED9",
+      "Title": "KH\u1EA8N C\u1EA4P: \u0110\u1ECBa ch\u1EC9 MAC Router Gateway b\u1ECB thay \u0111\u1ED5i!",
+      "Details": "192.168.1.1 [6C-11-BA-E4-43-34] \u2014 \u0110\u1ED5i MAC Gateway (192.168.1.1) so v\u1EDBi MAC \u0111\u00E3 kh\u00F3a \u2014 nghi gi\u1EA3 m\u1EA1o Router (MITM)!; 192.168.1.78 [70-08-94-AE-DF-93] \u2014 \u0110\u1ED5i \u0111\u1ECBa ch\u1EC9 MAC tr\u00EAn IP \u0111\u00E3 l\u01B0u (Nghi ARP/MAC Spoofing); 192.168.1.100 [26-5C-1F-E5-D8-B1] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi); 192.168.1.12 [C8-A3-E8-55-61-DB] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c)",
+      "TelegramSent": false
+    },
+    {
+      "TimestampVn": "24/12 21:12:01",
+      "Category": "B\u1EA3o v\u1EC7 LAN / ARP",
+      "Severity": "Critical",
+      "TargetName": "M\u1EA1ng LAN N\u1ED9i b\u1ED9",
+      "Title": "KH\u1EA8N C\u1EA4P: \u0110\u1ECBa ch\u1EC9 MAC Router Gateway b\u1ECB thay \u0111\u1ED5i!",
+      "Details": "192.168.1.1 [6C-11-BA-E4-43-34] \u2014 \u0110\u1ED5i MAC Gateway (192.168.1.1) so v\u1EDBi MAC \u0111\u00E3 kh\u00F3a \u2014 nghi gi\u1EA3 m\u1EA1o Router (MITM)!; 192.168.1.78 [70-08-94-AE-DF-93] \u2014 \u0110\u1ED5i \u0111\u1ECBa ch\u1EC9 MAC tr\u00EAn IP \u0111\u00E3 l\u01B0u (Nghi ARP/MAC Spoofing); 192.168.1.100 [26-5C-1F-E5-D8-B1] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi); 192.168.1.12 [C8-A3-E8-55-61-DB] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c)",
+      "TelegramSent": false
+    },
+    {
+      "TimestampVn": "24/12 21:11:31",
+      "Category": "B\u1EA3o v\u1EC7 LAN / ARP",
+      "Severity": "Critical",
+      "TargetName": "M\u1EA1ng LAN N\u1ED9i b\u1ED9",
+      "Title": "KH\u1EA8N C\u1EA4P: \u0110\u1ECBa ch\u1EC9 MAC Router Gateway b\u1ECB thay \u0111\u1ED5i!",
+      "Details": "192.168.1.1 [6C-11-BA-E4-43-34] \u2014 \u0110\u1ED5i MAC Gateway (192.168.1.1) so v\u1EDBi MAC \u0111\u00E3 kh\u00F3a \u2014 nghi gi\u1EA3 m\u1EA1o Router (MITM)!; 192.168.1.78 [70-08-94-AE-DF-93] \u2014 \u0110\u1ED5i \u0111\u1ECBa ch\u1EC9 MAC tr\u00EAn IP \u0111\u00E3 l\u01B0u (Nghi ARP/MAC Spoofing); 192.168.1.100 [26-5C-1F-E5-D8-B1] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi); 192.168.1.12 [C8-A3-E8-55-61-DB] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c)",
+      "TelegramSent": false
+    },
+    {
+      "TimestampVn": "24/12 20:56:52",
+      "Category": "B\u1EA3o v\u1EC7 LAN / ARP",
+      "Severity": "Critical",
+      "TargetName": "M\u1EA1ng LAN N\u1ED9i b\u1ED9",
+      "Title": "KH\u1EA8N C\u1EA4P: \u0110\u1ECBa ch\u1EC9 MAC Router Gateway b\u1ECB thay \u0111\u1ED5i!",
+      "Details": "192.168.1.1 [6C-11-BA-E4-43-34] \u2014 \u0110\u1ED5i MAC Gateway (192.168.1.1) so v\u1EDBi MAC \u0111\u00E3 kh\u00F3a \u2014 nghi gi\u1EA3 m\u1EA1o Router (MITM)!; 192.168.1.78 [70-08-94-AE-DF-93] \u2014 \u0110\u1ED5i \u0111\u1ECBa ch\u1EC9 MAC tr\u00EAn IP \u0111\u00E3 l\u01B0u (Nghi ARP/MAC Spoofing); 192.168.1.100 [26-5C-1F-E5-D8-B1] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi); 192.168.1.12 [C8-A3-E8-55-61-DB] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c)",
+      "TelegramSent": false
+    },
+    {
+      "TimestampVn": "24/12 20:47:25",
+      "Category": "B\u1EA3o v\u1EC7 LAN / ARP",
+      "Severity": "Critical",
+      "TargetName": "M\u1EA1ng LAN N\u1ED9i b\u1ED9",
+      "Title": "KH\u1EA8N C\u1EA4P: \u0110\u1ECBa ch\u1EC9 MAC Router Gateway b\u1ECB thay \u0111\u1ED5i!",
+      "Details": "192.168.1.1 [6C-11-BA-E4-43-34] \u2014 \u0110\u1ED5i MAC Gateway (192.168.1.1) so v\u1EDBi MAC \u0111\u00E3 kh\u00F3a \u2014 nghi gi\u1EA3 m\u1EA1o Router (MITM)!; 192.168.1.78 [70-08-94-AE-DF-93] \u2014 \u0110\u1ED5i \u0111\u1ECBa ch\u1EC9 MAC tr\u00EAn IP \u0111\u00E3 l\u01B0u (Nghi ARP/MAC Spoofing); 192.168.1.100 [26-5C-1F-E5-D8-B1] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi); 192.168.1.12 [C8-A3-E8-55-61-DB] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c)",
+      "TelegramSent": false
+    },
+    {
+      "TimestampVn": "24/12 20:41:23",
+      "Category": "B\u1EA3o v\u1EC7 LAN / ARP",
+      "Severity": "Critical",
+      "TargetName": "M\u1EA1ng LAN N\u1ED9i b\u1ED9",
+      "Title": "KH\u1EA8N C\u1EA4P: \u0110\u1ECBa ch\u1EC9 MAC Router Gateway b\u1ECB thay \u0111\u1ED5i!",
+      "Details": "192.168.1.1 [6C-11-BA-E4-43-34] \u2014 \u0110\u1ED5i MAC Gateway (192.168.1.1) so v\u1EDBi MAC \u0111\u00E3 kh\u00F3a \u2014 nghi gi\u1EA3 m\u1EA1o Router (MITM)!; 192.168.1.78 [70-08-94-AE-DF-93] \u2014 \u0110\u1ED5i \u0111\u1ECBa ch\u1EC9 MAC tr\u00EAn IP \u0111\u00E3 l\u01B0u (Nghi ARP/MAC Spoofing); 192.168.1.100 [26-5C-1F-E5-D8-B1] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi); 192.168.1.12 [C8-A3-E8-55-61-DB] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c)",
+      "TelegramSent": false
+    },
+    {
+      "TimestampVn": "24/12 20:37:40",
+      "Category": "B\u1EA3o v\u1EC7 LAN / ARP",
+      "Severity": "Critical",
+      "TargetName": "M\u1EA1ng LAN N\u1ED9i b\u1ED9",
+      "Title": "KH\u1EA8N C\u1EA4P: \u0110\u1ECBa ch\u1EC9 MAC Router Gateway b\u1ECB thay \u0111\u1ED5i!",
+      "Details": "192.168.1.1 [6C-11-BA-E4-43-34] \u2014 \u0110\u1ED5i MAC Gateway (192.168.1.1) so v\u1EDBi MAC \u0111\u00E3 kh\u00F3a \u2014 nghi gi\u1EA3 m\u1EA1o Router (MITM)!; 192.168.1.78 [70-08-94-AE-DF-93] \u2014 \u0110\u1ED5i \u0111\u1ECBa ch\u1EC9 MAC tr\u00EAn IP \u0111\u00E3 l\u01B0u (Nghi ARP/MAC Spoofing); 192.168.1.100 [26-5C-1F-E5-D8-B1] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi); 192.168.1.12 [C8-A3-E8-55-61-DB] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c)",
+      "TelegramSent": false
+    },
+    {
+      "TimestampVn": "24/12 20:25:48",
+      "Category": "Baseline C\u1ED5ng LAN",
+      "Severity": "Info",
+      "TargetName": "LAPTOP-GSBALD78",
+      "Title": "\u0110\u00E3 ch\u1ED1t Baseline c\u1ED5ng chu\u1EA9n",
+      "Details": "Danh s\u00E1ch c\u1ED5ng m\u1EDF h\u1EE3p l\u1EC7 hi\u1EC7n t\u1EA1i: Kh\u00F4ng c\u00F3 c\u1ED5ng n\u00E0o m\u1EDF.",
+      "TelegramSent": false
+    },
+    {
+      "TimestampVn": "24/12 20:25:46",
+      "Category": "Baseline C\u1ED5ng LAN",
+      "Severity": "Info",
+      "TargetName": "LAPTOP-GSBALD78",
+      "Title": "\u0110\u00E3 ch\u1ED1t Baseline c\u1ED5ng chu\u1EA9n",
+      "Details": "Danh s\u00E1ch c\u1ED5ng m\u1EDF h\u1EE3p l\u1EC7 hi\u1EC7n t\u1EA1i: Kh\u00F4ng c\u00F3 c\u1ED5ng n\u00E0o m\u1EDF.",
+      "TelegramSent": false
+    },
+    {
+      "TimestampVn": "24/12 20:25:46",
+      "Category": "Baseline C\u1ED5ng LAN",
+      "Severity": "Info",
+      "TargetName": "LAPTOP-GSBALD78.lan (192.168.1.197)",
+      "Title": "\u0110\u00E3 ch\u1ED1t Baseline c\u1ED5ng chu\u1EA9n",
+      "Details": "Danh s\u00E1ch c\u1ED5ng m\u1EDF h\u1EE3p l\u1EC7 hi\u1EC7n t\u1EA1i: 135, 139, 445.",
+      "TelegramSent": false
+    },
+    {
+      "TimestampVn": "24/12 20:25:45",
+      "Category": "Baseline C\u1ED5ng LAN",
+      "Severity": "Info",
+      "TargetName": "LAPTOP-GSBALD78.lan (192.168.1.197)",
+      "Title": "\u0110\u00E3 ch\u1ED1t Baseline c\u1ED5ng chu\u1EA9n",
+      "Details": "Danh s\u00E1ch c\u1ED5ng m\u1EDF h\u1EE3p l\u1EC7 hi\u1EC7n t\u1EA1i: 135, 139, 445.",
+      "TelegramSent": false
+    },
+    {
+      "TimestampVn": "24/12 20:25:43",
+      "Category": "Baseline C\u1ED5ng LAN",
+      "Severity": "Info",
+      "TargetName": "LAPTOP-GSBALD78.lan (192.168.1.197)",
+      "Title": "\u0110\u00E3 ch\u1ED1t Baseline c\u1ED5ng chu\u1EA9n",
+      "Details": "Danh s\u00E1ch c\u1ED5ng m\u1EDF h\u1EE3p l\u1EC7 hi\u1EC7n t\u1EA1i: 135, 139, 445.",
+      "TelegramSent": false
+    },
+    {
+      "TimestampVn": "24/12 20:25:38",
+      "Category": "Baseline C\u1ED5ng LAN",
+      "Severity": "Info",
+      "TargetName": "LAPTOP-GSBALD78",
+      "Title": "\u0110\u00E3 ch\u1ED1t Baseline c\u1ED5ng chu\u1EA9n",
+      "Details": "Danh s\u00E1ch c\u1ED5ng m\u1EDF h\u1EE3p l\u1EC7 hi\u1EC7n t\u1EA1i: Kh\u00F4ng c\u00F3 c\u1ED5ng n\u00E0o m\u1EDF.",
+      "TelegramSent": false
+    },
+    {
+      "TimestampVn": "24/12 20:25:30",
+      "Category": "B\u1EA3o v\u1EC7 LAN / ARP",
+      "Severity": "Critical",
+      "TargetName": "M\u1EA1ng LAN N\u1ED9i b\u1ED9",
+      "Title": "KH\u1EA8N C\u1EA4P: \u0110\u1ECBa ch\u1EC9 MAC Router Gateway b\u1ECB thay \u0111\u1ED5i!",
+      "Details": "192.168.1.1 [6C-11-BA-E4-43-34] \u2014 \u0110\u1ED5i MAC Gateway (192.168.1.1) so v\u1EDBi MAC \u0111\u00E3 kh\u00F3a \u2014 nghi gi\u1EA3 m\u1EA1o Router (MITM)!; 192.168.1.78 [70-08-94-AE-DF-93] \u2014 \u0110\u1ED5i \u0111\u1ECBa ch\u1EC9 MAC tr\u00EAn IP \u0111\u00E3 l\u01B0u (Nghi ARP/MAC Spoofing); 192.168.1.100 [26-5C-1F-E5-D8-B1] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi); 192.168.1.12 [C8-A3-E8-55-61-DB] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c)",
+      "TelegramSent": false
+    },
+    {
+      "TimestampVn": "24/12 20:20:26",
+      "Category": "B\u1EA3o v\u1EC7 LAN / ARP",
+      "Severity": "Critical",
+      "TargetName": "M\u1EA1ng LAN N\u1ED9i b\u1ED9",
+      "Title": "KH\u1EA8N C\u1EA4P: \u0110\u1ECBa ch\u1EC9 MAC Router Gateway b\u1ECB thay \u0111\u1ED5i!",
+      "Details": "192.168.1.1 [6C-11-BA-E4-43-34] \u2014 \u0110\u1ED5i MAC Gateway (192.168.1.1) so v\u1EDBi MAC \u0111\u00E3 kh\u00F3a \u2014 nghi gi\u1EA3 m\u1EA1o Router (MITM)!; 192.168.1.78 [70-08-94-AE-DF-93] \u2014 \u0110\u1ED5i \u0111\u1ECBa ch\u1EC9 MAC tr\u00EAn IP \u0111\u00E3 l\u01B0u (Nghi ARP/MAC Spoofing); 192.168.1.100 [26-5C-1F-E5-D8-B1] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi); 192.168.1.12 [C8-A3-E8-55-61-DB] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c)",
+      "TelegramSent": false
+    },
+    {
+      "TimestampVn": "24/12 20:19:25",
+      "Category": "B\u1EA3o v\u1EC7 LAN / ARP",
+      "Severity": "Critical",
+      "TargetName": "M\u1EA1ng LAN N\u1ED9i b\u1ED9",
+      "Title": "KH\u1EA8N C\u1EA4P: \u0110\u1ECBa ch\u1EC9 MAC Router Gateway b\u1ECB thay \u0111\u1ED5i!",
+      "Details": "192.168.1.1 [6C-11-BA-E4-43-34] \u2014 \u0110\u1ED5i MAC Gateway (192.168.1.1) so v\u1EDBi MAC \u0111\u00E3 kh\u00F3a \u2014 nghi gi\u1EA3 m\u1EA1o Router (MITM)!; 192.168.1.78 [70-08-94-AE-DF-93] \u2014 \u0110\u1ED5i \u0111\u1ECBa ch\u1EC9 MAC tr\u00EAn IP \u0111\u00E3 l\u01B0u (Nghi ARP/MAC Spoofing); 192.168.1.12 [C8-A3-E8-55-61-DB] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c); 192.168.1.140 [50-BB-B5-FE-B1-B8] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c)",
+      "TelegramSent": false
+    },
+    {
+      "TimestampVn": "24/12 20:16:12",
+      "Category": "C\u1ED5ng LAN",
+      "Severity": "Info",
+      "TargetName": "LAPTOP-GSBALD78.lan (192.168.1.197)",
+      "Title": "C\u1ED5ng LAN \u0111\u00E3 tr\u1EDF v\u1EC1 tr\u1EA1ng th\u00E1i an to\u00E0n",
+      "Details": "C\u00E1c c\u1ED5ng c\u1EA3nh b\u00E1o tr\u00EAn 192.168.1.197 \u0111\u00E3 \u0111\u01B0\u1EE3c \u0111\u00F3ng kh\u1EDBp Baseline.",
+      "TelegramSent": false
+    },
+    {
+      "TimestampVn": "24/12 20:16:12",
+      "Category": "B\u1EA3o v\u1EC7 LAN / ARP",
+      "Severity": "Warning",
+      "TargetName": "M\u1EA1ng LAN N\u1ED9i b\u1ED9",
+      "Title": "Ph\u00E1t hi\u1EC7n 1 thi\u1EBFt b\u1ECB l\u1EA1 ch\u01B0a c\u00F3 trong Kho MAC Tin c\u1EADy!",
+      "Details": "192.168.1.197 [C8-8A-9A-D8-21-06] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c)",
+      "TelegramSent": false
+    },
+    {
+      "TimestampVn": "23/12 13:56:04",
+      "Category": "C\u1ED5ng LAN",
+      "Severity": "Info",
+      "TargetName": "LAPTOP-GSBALD78",
+      "Title": "C\u1ED5ng LAN \u0111\u00E3 tr\u1EDF v\u1EC1 tr\u1EA1ng th\u00E1i an to\u00E0n",
+      "Details": "C\u00E1c c\u1ED5ng c\u1EA3nh b\u00E1o tr\u00EAn 172.20.10.2 \u0111\u00E3 \u0111\u01B0\u1EE3c \u0111\u00F3ng kh\u1EDBp Baseline.",
+      "TelegramSent": false
+    },
+    {
+      "TimestampVn": "23/12 13:56:05",
+      "Category": "C\u1ED5ng LAN",
+      "Severity": "Critical",
+      "TargetName": "LAPTOP-GSBALD78.lan (192.168.1.197)",
+      "Title": "Ph\u00E1t hi\u1EC7n c\u1ED5ng l\u1EA1 m\u1EDBi m\u1EDF so v\u1EDBi Baseline!",
+      "Details": "Thi\u1EBFt b\u1ECB 192.168.1.197 v\u1EEBa m\u1EDF th\u00EAm c\u1ED5ng so v\u1EDBi Baseline: 21 (FTP - Cao).",
+      "TelegramSent": false
+    },
+    {
+      "TimestampVn": "23/12 13:56:06",
+      "Category": "B\u1EA3o v\u1EC7 LAN / ARP",
+      "Severity": "Warning",
+      "TargetName": "M\u1EA1ng LAN N\u1ED9i b\u1ED9",
+      "Title": "Ph\u00E1t hi\u1EC7n 3 thi\u1EBFt b\u1ECB l\u1EA1 ch\u01B0a c\u00F3 trong Kho MAC Tin c\u1EADy!",
+      "Details": "172.20.10.1 [F2-C7-25-3B-C2-64] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi); 172.20.10.2 [2A-89-42-0B-1B-2A] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi); 172.20.10.3 [C8-8A-9A-D8-21-06] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c)",
+      "TelegramSent": false
+    },
+    {
+      "TimestampVn": "21/12 14:17:25",
+      "Category": "C\u1ED5ng LAN",
+      "Severity": "Critical",
+      "TargetName": "LAPTOP-GSBALD78",
+      "Title": "Ph\u00E1t hi\u1EC7n c\u1ED5ng l\u1EA1 m\u1EDBi m\u1EDF so v\u1EDBi Baseline!",
+      "Details": "Thi\u1EBFt b\u1ECB 172.20.10.2 v\u1EEBa m\u1EDF th\u00EAm c\u1ED5ng so v\u1EDBi Baseline: 135 (MS-RPC - Cao), 139 (NetBIOS - Cao), 445 (SMB - Cao).",
+      "TelegramSent": false
+    },
+    {
+      "TimestampVn": "21/12 14:17:26",
+      "Category": "C\u1ED5ng LAN",
+      "Severity": "Critical",
+      "TargetName": "LAPTOP-GSBALD78.lan (192.168.1.197)",
+      "Title": "Ph\u00E1t hi\u1EC7n c\u1ED5ng l\u1EA1 m\u1EDBi m\u1EDF so v\u1EDBi Baseline!",
+      "Details": "Thi\u1EBFt b\u1ECB 192.168.1.197 v\u1EEBa m\u1EDF th\u00EAm c\u1ED5ng so v\u1EDBi Baseline: 21 (FTP - Cao).",
+      "TelegramSent": false
+    },
+    {
+      "TimestampVn": "21/12 14:17:27",
+      "Category": "B\u1EA3o v\u1EC7 LAN / ARP",
+      "Severity": "Warning",
+      "TargetName": "M\u1EA1ng LAN N\u1ED9i b\u1ED9",
+      "Title": "Ph\u00E1t hi\u1EC7n 2 thi\u1EBFt b\u1ECB l\u1EA1 ch\u01B0a c\u00F3 trong Kho MAC Tin c\u1EADy!",
+      "Details": "172.20.10.1 [F2-C7-25-3B-C2-64] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi); 172.20.10.2 [C8-8A-9A-D8-21-06] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c)",
+      "TelegramSent": false
+    },
+    {
+      "TimestampVn": "18/12 20:30:11",
+      "Category": "B\u1EA3o v\u1EC7 LAN / ARP",
+      "Severity": "Critical",
+      "TargetName": "M\u1EA1ng LAN N\u1ED9i b\u1ED9",
+      "Title": "KH\u1EA8N C\u1EA4P: \u0110\u1ECBa ch\u1EC9 MAC Router Gateway b\u1ECB thay \u0111\u1ED5i!",
+      "Details": "192.168.1.1 [6C-11-BA-E4-43-34] \u2014 \u0110\u1ED5i MAC Gateway (192.168.1.1) so v\u1EDBi MAC \u0111\u00E3 kh\u00F3a \u2014 nghi gi\u1EA3 m\u1EA1o Router (MITM)!; 192.168.1.140 [50-BB-B5-FE-B1-B8] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c); 192.168.1.154 [0A-D5-76-FA-30-C5] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi); 192.168.1.169 [70-08-94-A0-6B-53] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c)",
+      "TelegramSent": false
+    },
+    {
+      "TimestampVn": "18/12 20:24:51",
+      "Category": "B\u1EA3o v\u1EC7 LAN / ARP",
+      "Severity": "Critical",
+      "TargetName": "M\u1EA1ng LAN N\u1ED9i b\u1ED9",
+      "Title": "KH\u1EA8N C\u1EA4P: \u0110\u1ECBa ch\u1EC9 MAC Router Gateway b\u1ECB thay \u0111\u1ED5i!",
+      "Details": "192.168.1.1 [6C-11-BA-E4-43-34] \u2014 \u0110\u1ED5i MAC Gateway (192.168.1.1) so v\u1EDBi MAC \u0111\u00E3 kh\u00F3a \u2014 nghi gi\u1EA3 m\u1EA1o Router (MITM)!; 192.168.1.140 [50-BB-B5-FE-B1-B8] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c); 192.168.1.154 [0A-D5-76-FA-30-C5] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi); 192.168.1.169 [70-08-94-A0-6B-53] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c)",
+      "TelegramSent": false
+    },
+    {
+      "TimestampVn": "18/12 19:51:20",
+      "Category": "B\u1EA3o v\u1EC7 LAN / ARP",
+      "Severity": "Critical",
+      "TargetName": "M\u1EA1ng LAN N\u1ED9i b\u1ED9",
+      "Title": "KH\u1EA8N C\u1EA4P: \u0110\u1ECBa ch\u1EC9 MAC Router Gateway b\u1ECB thay \u0111\u1ED5i!",
+      "Details": "192.168.1.1 [6C-11-BA-E4-43-34] \u2014 \u0110\u1ED5i MAC Gateway (192.168.1.1) so v\u1EDBi MAC \u0111\u00E3 kh\u00F3a \u2014 nghi gi\u1EA3 m\u1EA1o Router (MITM)!; 192.168.1.140 [50-BB-B5-FE-B1-B8] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c); 192.168.1.154 [0A-D5-76-FA-30-C5] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi); 192.168.1.169 [70-08-94-A0-6B-53] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c)",
+      "TelegramSent": true
+    },
+    {
+      "TimestampVn": "18/12 19:50:50",
+      "Category": "B\u1EA3o v\u1EC7 LAN / ARP",
+      "Severity": "Critical",
+      "TargetName": "M\u1EA1ng LAN N\u1ED9i b\u1ED9",
+      "Title": "KH\u1EA8N C\u1EA4P: \u0110\u1ECBa ch\u1EC9 MAC Router Gateway b\u1ECB thay \u0111\u1ED5i!",
+      "Details": "192.168.1.1 [6C-11-BA-E4-43-34] \u2014 \u0110\u1ED5i MAC Gateway (192.168.1.1) so v\u1EDBi MAC \u0111\u00E3 kh\u00F3a \u2014 nghi gi\u1EA3 m\u1EA1o Router (MITM)!; 192.168.1.140 [50-BB-B5-FE-B1-B8] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c); 192.168.1.152 [DA-CE-A6-3F-F4-2D] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi); 192.168.1.154 [0A-D5-76-FA-30-C5] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi)",
+      "TelegramSent": true
+    },
+    {
+      "TimestampVn": "18/12 19:35:43",
+      "Category": "B\u1EA3o v\u1EC7 LAN / ARP",
+      "Severity": "Critical",
+      "TargetName": "M\u1EA1ng LAN N\u1ED9i b\u1ED9",
+      "Title": "KH\u1EA8N C\u1EA4P: \u0110\u1ECBa ch\u1EC9 MAC Router Gateway b\u1ECB thay \u0111\u1ED5i!",
+      "Details": "192.168.1.1 [6C-11-BA-E4-43-34] \u2014 \u0110\u1ED5i MAC Gateway (192.168.1.1) so v\u1EDBi MAC \u0111\u00E3 kh\u00F3a \u2014 nghi gi\u1EA3 m\u1EA1o Router (MITM)!; 192.168.1.140 [50-BB-B5-FE-B1-B8] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c); 192.168.1.152 [DA-CE-A6-3F-F4-2D] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi); 192.168.1.169 [70-08-94-A0-6B-53] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c)",
+      "TelegramSent": false
+    },
+    {
+      "TimestampVn": "18/12 11:01:53",
+      "Category": "B\u1EA3o v\u1EC7 LAN / ARP",
+      "Severity": "Critical",
+      "TargetName": "M\u1EA1ng LAN N\u1ED9i b\u1ED9",
+      "Title": "KH\u1EA8N C\u1EA4P: \u0110\u1ECBa ch\u1EC9 MAC Router Gateway b\u1ECB thay \u0111\u1ED5i!",
+      "Details": "192.168.1.1 [6C-11-BA-E4-43-34] \u2014 \u0110\u1ED5i MAC Gateway (192.168.1.1) so v\u1EDBi MAC \u0111\u00E3 kh\u00F3a \u2014 nghi gi\u1EA3 m\u1EA1o Router (MITM)!; 192.168.1.100 [26-5C-1F-E5-D8-B1] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi); 192.168.1.140 [50-BB-B5-FE-B1-B8] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c); 192.168.1.153 [CE-EF-C0-BA-04-D7] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi)",
+      "TelegramSent": false
+    },
+    {
+      "TimestampVn": "18/12 11:01:23",
+      "Category": "B\u1EA3o v\u1EC7 LAN / ARP",
+      "Severity": "Critical",
+      "TargetName": "M\u1EA1ng LAN N\u1ED9i b\u1ED9",
+      "Title": "KH\u1EA8N C\u1EA4P: \u0110\u1ECBa ch\u1EC9 MAC Router Gateway b\u1ECB thay \u0111\u1ED5i!",
+      "Details": "192.168.1.1 [6C-11-BA-E4-43-34] \u2014 \u0110\u1ED5i MAC Gateway (192.168.1.1) so v\u1EDBi MAC \u0111\u00E3 kh\u00F3a \u2014 nghi gi\u1EA3 m\u1EA1o Router (MITM)!; 192.168.1.100 [26-5C-1F-E5-D8-B1] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi); 192.168.1.140 [50-BB-B5-FE-B1-B8] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c); 192.168.1.153 [CE-EF-C0-BA-04-D7] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi)",
+      "TelegramSent": false
+    },
+    {
+      "TimestampVn": "18/12 11:00:53",
+      "Category": "B\u1EA3o v\u1EC7 LAN / ARP",
+      "Severity": "Critical",
+      "TargetName": "M\u1EA1ng LAN N\u1ED9i b\u1ED9",
+      "Title": "KH\u1EA8N C\u1EA4P: \u0110\u1ECBa ch\u1EC9 MAC Router Gateway b\u1ECB thay \u0111\u1ED5i!",
+      "Details": "192.168.1.1 [6C-11-BA-E4-43-34] \u2014 \u0110\u1ED5i MAC Gateway (192.168.1.1) so v\u1EDBi MAC \u0111\u00E3 kh\u00F3a \u2014 nghi gi\u1EA3 m\u1EA1o Router (MITM)!; 192.168.1.100 [26-5C-1F-E5-D8-B1] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi); 192.168.1.140 [50-BB-B5-FE-B1-B8] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c); 192.168.1.153 [CE-EF-C0-BA-04-D7] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi)",
+      "TelegramSent": false
+    },
+    {
+      "TimestampVn": "18/12 10:57:52",
+      "Category": "B\u1EA3o v\u1EC7 LAN / ARP",
+      "Severity": "Critical",
+      "TargetName": "M\u1EA1ng LAN N\u1ED9i b\u1ED9",
+      "Title": "KH\u1EA8N C\u1EA4P: \u0110\u1ECBa ch\u1EC9 MAC Router Gateway b\u1ECB thay \u0111\u1ED5i!",
+      "Details": "192.168.1.1 [6C-11-BA-E4-43-34] \u2014 \u0110\u1ED5i MAC Gateway (192.168.1.1) so v\u1EDBi MAC \u0111\u00E3 kh\u00F3a \u2014 nghi gi\u1EA3 m\u1EA1o Router (MITM)!; 192.168.1.100 [26-5C-1F-E5-D8-B1] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi); 192.168.1.140 [50-BB-B5-FE-B1-B8] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c); 192.168.1.153 [CE-EF-C0-BA-04-D7] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi)",
+      "TelegramSent": false
+    },
+    {
+      "TimestampVn": "18/12 10:56:48",
+      "Category": "B\u1EA3o v\u1EC7 LAN / ARP",
+      "Severity": "Critical",
+      "TargetName": "M\u1EA1ng LAN N\u1ED9i b\u1ED9",
+      "Title": "KH\u1EA8N C\u1EA4P: \u0110\u1ECBa ch\u1EC9 MAC Router Gateway b\u1ECB thay \u0111\u1ED5i!",
+      "Details": "192.168.1.1 [6C-11-BA-E4-43-34] \u2014 \u0110\u1ED5i MAC Gateway (192.168.1.1) so v\u1EDBi MAC \u0111\u00E3 kh\u00F3a \u2014 nghi gi\u1EA3 m\u1EA1o Router (MITM)!; 192.168.1.100 [26-5C-1F-E5-D8-B1] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi); 192.168.1.140 [50-BB-B5-FE-B1-B8] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c); 192.168.1.153 [CE-EF-C0-BA-04-D7] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi)",
+      "TelegramSent": false
+    },
+    {
+      "TimestampVn": "18/12 10:56:32",
+      "Category": "B\u1EA3o v\u1EC7 LAN / ARP",
+      "Severity": "Critical",
+      "TargetName": "M\u1EA1ng LAN N\u1ED9i b\u1ED9",
+      "Title": "KH\u1EA8N C\u1EA4P: \u0110\u1ECBa ch\u1EC9 MAC Router Gateway b\u1ECB thay \u0111\u1ED5i!",
+      "Details": "192.168.1.1 [6C-11-BA-E4-43-34] \u2014 \u0110\u1ED5i MAC Gateway (192.168.1.1) so v\u1EDBi MAC \u0111\u00E3 kh\u00F3a \u2014 nghi gi\u1EA3 m\u1EA1o Router (MITM)!; 192.168.1.100 [26-5C-1F-E5-D8-B1] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi); 192.168.1.140 [50-BB-B5-FE-B1-B8] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c); 192.168.1.153 [CE-EF-C0-BA-04-D7] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi)",
+      "TelegramSent": false
+    },
+    {
+      "TimestampVn": "18/12 10:56:03",
+      "Category": "B\u1EA3o v\u1EC7 LAN / ARP",
+      "Severity": "Critical",
+      "TargetName": "M\u1EA1ng LAN N\u1ED9i b\u1ED9",
+      "Title": "KH\u1EA8N C\u1EA4P: \u0110\u1ECBa ch\u1EC9 MAC Router Gateway b\u1ECB thay \u0111\u1ED5i!",
+      "Details": "192.168.1.1 [6C-11-BA-E4-43-34] \u2014 \u0110\u1ED5i MAC Gateway (192.168.1.1) so v\u1EDBi MAC \u0111\u00E3 kh\u00F3a \u2014 nghi gi\u1EA3 m\u1EA1o Router (MITM)!; 192.168.1.100 [26-5C-1F-E5-D8-B1] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi); 192.168.1.140 [50-BB-B5-FE-B1-B8] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i LAN (H\u00E3ng kh\u00E1c); 192.168.1.153 [CE-EF-C0-BA-04-D7] \u2014 Thi\u1EBFt b\u1ECB l\u1EA1 m\u1EDBi k\u1EBFt n\u1ED1i (MAC ng\u1EABu nhi\u00EAn \u2014 \u0111i\u1EC7n tho\u1EA1i/laptop b\u1EADt Private Wi-Fi)",
+      "TelegramSent": false
+    }
+  ]
+}
