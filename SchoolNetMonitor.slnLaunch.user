@@ -1,0 +1,15 @@
+[
+  {
+    "Name": "New Profile",
+    "Projects": [
+      {
+        "Path": "SchoolNetMonitor.Web\\SchoolNetMonitor.Web.csproj",
+        "Action": "Start"
+      },
+      {
+        "Path": "SchoolNetSimulator\\SchoolNetSimulator.csproj",
+        "Action": "Start"
+      }
+    ]
+  }
+]
