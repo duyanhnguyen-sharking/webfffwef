@@ -1,0 +1,235 @@
+@page "/Incidents"
+@page "/Incidents/Index"
+@inject IServiceScopeFactory ScopeFactory
+@inject NotificationService NotificationService
+@inject DialogService DialogService
+
+<PageTitle>Sự cố &amp; Cảnh báo — SchoolNetMonitor</PageTitle>
+
+<RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Wrap="FlexWrap.Wrap" Gap="1rem" class="rz-mb-4">
+    <RadzenStack Gap="0.2rem">
+        <RadzenText TextStyle="TextStyle.H4" TagName="TagName.H1" style="margin:0; font-weight:800;">
+            Quản lý Sự cố &amp; Cảnh báo Mạng
+        </RadzenText>
+        <RadzenText TextStyle="TextStyle.Body2" class="soc-muted" style="margin:0;">
+            Theo dõi cảnh báo mất kết nối, đột biến độ trễ AI ML.NET, phân tích nguyên nhân gốc (Root-Cause) và đánh dấu khắc phục.
+        </RadzenText>
+    </RadzenStack>
+
+    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap">
+        <RadzenSelectBar @bind-Value="_filter" TValue="string" Size="ButtonSize.Small" Change="OnFilterChangedAsync">
+            <Items>
+                <RadzenSelectBarItem Text="@($"Đang mở ({_openCount})")" Value="@("open")" />
+                <RadzenSelectBarItem Text="@($"Đã xử lý ({_resolvedCount})")" Value="@("resolved")" />
+                <RadzenSelectBarItem Text="@($"Tất cả ({_openCount + _resolvedCount})")" Value="@("all")" />
+            </Items>
+        </RadzenSelectBar>
+
+        @if (_openCount > 0)
+        {
+            <RadzenButton Text="Đóng tất cả đang mở" Icon="done_all" ButtonStyle="ButtonStyle.Success" Size="ButtonSize.Small" Click="ResolveAllAsync" />
+        }
+    </RadzenStack>
+</RadzenStack>
+
+<!-- SEVERITY SUMMARY KPI STRIP (1-CLICK FILTER) -->
+<RadzenRow Gap="1rem" class="rz-mb-4">
+    <RadzenColumn Size="6" SizeLG="3">
+        <div class="soc-bento-kpi soc-kpi-rose clickable @(_sevFilter == "Critical" ? "active-filter" : "")" @onclick="@(() => ToggleSeverityFilter("Critical"))">
+            <div class="soc-kpi-title">Khẩn cấp (Critical Đang mở)</div>
+            <div class="soc-kpi-num" style="color:#fb7185;">@_openCriticalCount</div>
+            <div class="soc-muted rz-mt-1">Mất kết nối / ARP MITM / Evil Twin • Bấm để lọc</div>
+        </div>
+    </RadzenColumn>
+    <RadzenColumn Size="6" SizeLG="3">
+        <div class="soc-bento-kpi soc-kpi-coral clickable @(_sevFilter == "Warning" ? "active-filter" : "")" @onclick="@(() => ToggleSeverityFilter("Warning"))">
+            <div class="soc-kpi-title">Cảnh báo (Warning Đang mở)</div>
+            <div class="soc-kpi-num" style="color:#fbbf24;">@_openWarningCount</div>
+            <div class="soc-muted rz-mt-1">Độ trễ cao / Thiết bị lạ • Bấm để lọc</div>
+        </div>
+    </RadzenColumn>
+    <RadzenColumn Size="6" SizeLG="3">
+        <div class="soc-bento-kpi soc-kpi-violet clickable @(_sevFilter == "AI" ? "active-filter" : "")" @onclick="@(() => ToggleSeverityFilter("AI"))">
+            <div class="soc-kpi-title">Phát hiện bởi AI ML.NET</div>
+            <div class="soc-kpi-num" style="color:#c4b5fd;">@_aiSpikeAlertsCount</div>
+            <div class="soc-muted rz-mt-1">Đột biến độ trễ SSA • Bấm để lọc</div>
+        </div>
+    </RadzenColumn>
+    <RadzenColumn Size="6" SizeLG="3">
+        <div class="soc-bento-kpi soc-kpi-teal clickable @(_filter == "resolved" && string.IsNullOrEmpty(_sevFilter) ? "active-filter" : "")" @onclick="ShowResolvedOnlyAsync">
+            <div class="soc-kpi-title">Đã Khắc phục / Đóng</div>
+            <div class="soc-kpi-num" style="color:#2dd4bf;">@_resolvedCount</div>
+            <div class="soc-muted rz-mt-1">Lịch sử sự cố đã xử lý • Bấm để xem</div>
+        </div>
+    </RadzenColumn>
+</RadzenRow>
+
+<RadzenCard>
+    <RadzenDataGrid Data="@DisplayedAlerts" TItem="IncidentAlert" AllowSorting="true" AllowFiltering="true"
+                    FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" AllowPaging="true" PageSize="15"
+                    Density="Density.Compact" EmptyText="Không có sự cố nào phù hợp bộ lọc hiện tại.">
+        <Columns>
+            <RadzenDataGridColumn Property="CreatedAt" Title="Thời gian (VN)" Width="155px">
+                <Template Context="a">
+                    <div>@VietnamTimeHelper.Format(a.CreatedAt)</div>
+                    @if (a.OccurrenceCount > 1)
+                    {
+                        <div class="soc-muted" style="font-size:11px; color:#fbbf24;">
+                            Lặp ×@a.OccurrenceCount (@VietnamTimeHelper.Format(a.LastSeenAt, "HH:mm:ss"))
+                        </div>
+                    }
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn Property="Severity" Title="Mức độ" Width="110px">
+                <Template Context="a">
+                    <RadzenBadge BadgeStyle="@(a.Severity == AlertSeverity.Critical ? BadgeStyle.Danger : a.Severity == AlertSeverity.Warning ? BadgeStyle.Warning : BadgeStyle.Info)"
+                                 Text="@a.Severity.ToString()" IsPill="true" />
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn Property="Node.Name" Title="Thiết bị" Width="190px">
+                <Template Context="a">
+                    <a href="/Nodes/Details/@a.NodeId" style="color:#38bdf8; font-weight:700; text-decoration:none;">@(a.Node?.Name ?? $"Node #{a.NodeId}")</a>
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn Property="Title" Title="Sự cố & Phân tích Nguyên nhân">
+                <Template Context="a">
+                    <div style="font-weight:700;">@a.Title</div>
+                    @if (!string.IsNullOrEmpty(a.RootCauseHint))
+                    {
+                        <div class="soc-muted" style="white-space:normal;">@a.RootCauseHint</div>
+                    }
+                    @if (!string.IsNullOrEmpty(a.SuggestedAction))
+                    {
+                        <div style="font-size:11.5px; color:#7dd3fc; white-space:normal;">Gợi ý: @a.SuggestedAction</div>
+                    }
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn Property="IsResolved" Title="Trạng thái" Width="135px">
+                <Template Context="a">
+                    @if (a.IsResolved)
+                    {
+                        <RadzenBadge BadgeStyle="BadgeStyle.Success" Text="Đã khắc phục" IsPill="true" />
+                        @if (a.ResolvedAt.HasValue)
+                        {
+                            <div class="soc-muted">@VietnamTimeHelper.Format(a.ResolvedAt.Value)</div>
+                        }
+                    }
+                    else
+                    {
+                        <RadzenBadge BadgeStyle="BadgeStyle.Danger" Text="Đang mở" IsPill="true" />
+                    }
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn Title="Thao tác" Width="115px" Sortable="false" Filterable="false">
+                <Template Context="a">
+                    @if (!a.IsResolved)
+                    {
+                        <RadzenButton Text="Đóng" Icon="check" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Success"
+                                      Click="@(() => ResolveSingleAsync(a))" />
+                    }
+                    else
+                    {
+                        <span class="soc-muted">—</span>
+                    }
+                </Template>
+            </RadzenDataGridColumn>
+        </Columns>
+    </RadzenDataGrid>
+</RadzenCard>
+
+@code {
+    private List<IncidentAlert> _alerts = new();
+    private string _filter = "open";
+    private string _sevFilter = string.Empty;
+    private int _openCount;
+    private int _resolvedCount;
+    private int _openCriticalCount;
+    private int _openWarningCount;
+    private int _aiSpikeAlertsCount;
+
+    private List<IncidentAlert> DisplayedAlerts => _sevFilter switch
+    {
+        "Critical" => _alerts.Where(a => a.Severity == AlertSeverity.Critical).ToList(),
+        "Warning" => _alerts.Where(a => a.Severity == AlertSeverity.Warning).ToList(),
+        "AI" => _alerts.Where(a => a.Title.Contains("ML.NET", StringComparison.OrdinalIgnoreCase) || a.Title.Contains("[AI", StringComparison.OrdinalIgnoreCase)).ToList(),
+        _ => _alerts
+    };
+
+    private void ToggleSeverityFilter(string sev)
+    {
+        _sevFilter = _sevFilter == sev ? string.Empty : sev;
+    }
+
+    private async Task ShowResolvedOnlyAsync()
+    {
+        _sevFilter = string.Empty;
+        _filter = "resolved";
+        await LoadAlertsAsync();
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAlertsAsync();
+    }
+
+    private async Task OnFilterChangedAsync(string _)
+    {
+        await LoadAlertsAsync();
+    }
+
+    private async Task LoadAlertsAsync()
+    {
+        using var scope = ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        _openCount = await db.IncidentAlerts.CountAsync(a => !a.IsResolved);
+        _resolvedCount = await db.IncidentAlerts.CountAsync(a => a.IsResolved);
+        _openCriticalCount = await db.IncidentAlerts.CountAsync(a => !a.IsResolved && a.Severity == AlertSeverity.Critical);
+        _openWarningCount = await db.IncidentAlerts.CountAsync(a => !a.IsResolved && a.Severity == AlertSeverity.Warning);
+        _aiSpikeAlertsCount = await db.IncidentAlerts.CountAsync(a => a.Title.Contains("ML.NET") || a.Title.Contains("[AI"));
+
+        var query = db.IncidentAlerts.Include(a => a.Node).AsNoTracking().AsQueryable();
+        if (_filter == "open") query = query.Where(a => !a.IsResolved);
+        else if (_filter == "resolved") query = query.Where(a => a.IsResolved);
+
+        _alerts = await query.OrderByDescending(a => a.CreatedAt).Take(250).ToListAsync();
+    }
+
+    private async Task ResolveSingleAsync(IncidentAlert alert)
+    {
+        using var scope = ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var entity = await db.IncidentAlerts.FirstOrDefaultAsync(a => a.Id == alert.Id);
+        if (entity != null && !entity.IsResolved)
+        {
+            entity.IsResolved = true;
+            entity.ResolvedAt = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+            NotificationService.Notify(NotificationSeverity.Success, "Đã đóng sự cố", entity.Title);
+            await LoadAlertsAsync();
+        }
+    }
+
+    private async Task ResolveAllAsync()
+    {
+        var ok = await DialogService.Confirm(
+            $"Xác nhận đánh dấu đã khắc phục toàn bộ {_openCount} sự cố đang mở?",
+            "Đóng tất cả sự cố",
+            new ConfirmOptions { OkButtonText = "Đồng ý", CancelButtonText = "Hủy" });
+
+        if (ok != true) return;
+
+        using var scope = ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var openItems = await db.IncidentAlerts.Where(a => !a.IsResolved).ToListAsync();
+        var now = DateTime.UtcNow;
+        foreach (var item in openItems)
+        {
+            item.IsResolved = true;
+            item.ResolvedAt = now;
+        }
+        await db.SaveChangesAsync();
+        NotificationService.Notify(NotificationSeverity.Success, "Hoàn tất", $"Đã đóng {openItems.Count} sự cố.");
+        await LoadAlertsAsync();
+    }
+}

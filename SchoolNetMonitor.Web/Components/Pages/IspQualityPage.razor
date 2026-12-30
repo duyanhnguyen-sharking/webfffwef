@@ -1,0 +1,471 @@
+@page "/IspQuality"
+@page "/IspQuality/Index"
+@inject IServiceScopeFactory ScopeFactory
+@inject IspQualityService IspService
+@inject NotificationService NotificationService
+@inject DialogService DialogService
+@inject IJSRuntime Js
+
+<PageTitle>Chất lượng Internet (ISP) — SchoolNetMonitor</PageTitle>
+
+<RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Wrap="FlexWrap.Wrap" Gap="1rem" class="rz-mb-4">
+    <RadzenStack Gap="0.2rem">
+        <RadzenText TextStyle="TextStyle.H4" TagName="TagName.H1" style="margin:0; font-weight:800;">
+            Đo Chất lượng Đường truyền Internet (ISP Quality)
+        </RadzenText>
+        <RadzenText TextStyle="TextStyle.Body2" class="soc-muted" style="margin:0;">
+            Theo dõi độ trễ WAN, Jitter, mất gói, tốc độ tải thực tế (Download Mbps) và so sánh 3 máy chủ DNS theo giờ cao điểm.
+        </RadzenText>
+    </RadzenStack>
+
+    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap">
+        <RadzenSelectBar TValue="int" Value="_selectedDays" Change="OnDaysChangedAsync" Size="ButtonSize.Small">
+            <Items>
+                <RadzenSelectBarItem Text="24 giờ" Value="1" />
+                <RadzenSelectBarItem Text="7 ngày" Value="7" />
+                <RadzenSelectBarItem Text="14 ngày" Value="14" />
+                <RadzenSelectBarItem Text="30 ngày" Value="30" />
+            </Items>
+        </RadzenSelectBar>
+        <RadzenButton Text="Đo Internet ngay" Icon="speed" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                      IsBusy="_measuring" Click="MeasureNowAsync" />
+        <RadzenButton Text="Xuất CSV" Icon="download" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
+                      Click="ExportCsvAsync" />
+    </RadzenStack>
+</RadzenStack>
+
+<!-- KPI ROW -->
+<RadzenRow Gap="1rem" class="rz-mb-4">
+    <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+        <div class="soc-bento-kpi soc-kpi-cyan">
+            <div class="soc-kpi-title">Độ trễ TB / Jitter</div>
+            <div class="soc-kpi-num" style="color:#38bdf8;">@_vm.AvgLatencyMs <span style="font-size:15px;">ms</span></div>
+            <div class="soc-muted rz-mt-2">Jitter: @_vm.AvgJitterMs ms • Mất gói: @_vm.AvgPacketLossPct%</div>
+        </div>
+    </RadzenColumn>
+    <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+        <div class="soc-bento-kpi soc-kpi-teal">
+            <div class="soc-kpi-title">Tốc độ Tải xuống TB</div>
+            <div class="soc-kpi-num" style="color:#2dd4bf;">@(_vm.AvgDownloadMbps.HasValue ? $"{_vm.AvgDownloadMbps}" : "—") <span style="font-size:15px;">Mbps</span></div>
+            <div class="soc-muted rz-mt-2">Gần nhất: @(_vm.LatestRecord?.DownloadMbps.HasValue == true ? $"{_vm.LatestRecord.DownloadMbps} Mbps ({_vm.LatestRecord.QualityGrade})" : "Chưa đo")</div>
+        </div>
+    </RadzenColumn>
+    <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+        <div class="soc-bento-kpi soc-kpi-violet">
+            <div class="soc-kpi-title">Máy chủ DNS Nhanh nhất</div>
+            <div class="soc-kpi-num" style="font-size:20px; color:#c4b5fd;">@GetFastestDnsPrimaryTitle()</div>
+            <div class="soc-muted rz-mt-2">@GetFastestDnsSubtext()</div>
+        </div>
+    </RadzenColumn>
+    <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+        <div class="soc-bento-kpi soc-kpi-coral">
+            <div class="soc-kpi-title">Khung giờ Cao điểm / Chậm nhất</div>
+            <div class="soc-kpi-num" style="font-size:20px; color:#fbbf24;">@_vm.PeakSlowHourLabel</div>
+            <div class="soc-muted rz-mt-2">Tổng cộng @_vm.TotalMeasurements lần đo trong @_selectedDays ngày</div>
+        </div>
+    </RadzenColumn>
+</RadzenRow>
+
+<!-- CHARTS ROW -->
+<RadzenRow Gap="1rem" class="rz-mb-4">
+    <RadzenColumn Size="12" SizeLG="8">
+        <RadzenCard style="height:100%;">
+            <div class="soc-panel-header">
+                <span class="soc-panel-title">
+                    <RadzenIcon Icon="waves" style="font-size:18px; color:#2dd4bf;" />
+                    <span>Biểu đồ Sóng Chất lượng Theo Khung giờ Việt Nam</span>
+                </span>
+                <div style="display:inline-flex; gap:3px; background:rgba(15,23,42,0.72); padding:3px; border-radius:8px; border:1px solid rgba(148,163,184,0.18);">
+                    <button type="button" @onclick="@(() => _chartMetric = "both")"
+                            style="padding:3px 10px; border-radius:6px; border:none; font-size:11.5px; font-weight:700; cursor:pointer; background:@(_chartMetric == "both" ? "rgba(139,92,246,0.25)" : "transparent"); color:@(_chartMetric == "both" ? "#c4b5fd" : "#94a3b8");">
+                        Song song (Mbps + ms)
+                    </button>
+                    <button type="button" @onclick="@(() => _chartMetric = "speed")"
+                            style="padding:3px 10px; border-radius:6px; border:none; font-size:11.5px; font-weight:700; cursor:pointer; background:@(_chartMetric == "speed" ? "rgba(20,184,166,0.22)" : "transparent"); color:@(_chartMetric == "speed" ? "#5eead4" : "#94a3b8");">
+                        Tốc độ tải (Mbps)
+                    </button>
+                    <button type="button" @onclick="@(() => _chartMetric = "latency")"
+                            style="padding:3px 10px; border-radius:6px; border:none; font-size:11.5px; font-weight:700; cursor:pointer; background:@(_chartMetric == "latency" ? "rgba(56,189,248,0.22)" : "transparent"); color:@(_chartMetric == "latency" ? "#7dd3fc" : "#94a3b8");">
+                        Độ trễ WAN (ms)
+                    </button>
+                </div>
+            </div>
+            @if (_hourlyChartPoints.Count == 0)
+            {
+                <div class="soc-muted" style="padding:2rem 0;">Chưa có dữ liệu đo trong khoảng thời gian đã chọn. Hãy bấm "Đo Internet ngay".</div>
+            }
+            else
+            {
+                <div class="soc-m4-chart soc-wave-stage">
+                    <svg width="0" height="0" style="position:absolute; pointer-events:none;" aria-hidden="true">
+                        <defs>
+                            <linearGradient id="ispWaveTeal" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stop-color="#14b8a6" stop-opacity="0.38" />
+                                <stop offset="65%" stop-color="#14b8a6" stop-opacity="0.08" />
+                                <stop offset="100%" stop-color="#14b8a6" stop-opacity="0.00" />
+                            </linearGradient>
+                            <linearGradient id="ispWaveSky" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.38" />
+                                <stop offset="65%" stop-color="#38bdf8" stop-opacity="0.08" />
+                                <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.00" />
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                    @if (_chartMetric == "both")
+                    {
+                        <div style="display:flex; flex-direction:column; gap:6px;">
+                            <div style="font-size:11.5px; font-weight:700; color:#5eead4; padding-left:6px;">▲ Tốc độ tải xuống theo khung giờ (Thang đo độc lập: Mbps)</div>
+                            <RadzenChart style="height:135px;">
+                                <RadzenAreaSeries Smooth="true" Data="@_hourlyChartPoints" CategoryProperty="Label" ValueProperty="DownloadMbps"
+                                                  Title="Tốc độ tải TB (Mbps)" Stroke="#2dd4bf" Fill="url(#ispWaveTeal)" StrokeWidth="2.4">
+                                    <RadzenMarkers MarkerType="MarkerType.Circle" />
+                                </RadzenAreaSeries>
+                                <RadzenValueAxis Min="0" FormatString="{0:0} Mbps">
+                                    <RadzenGridLines Visible="true" />
+                                </RadzenValueAxis>
+                                <RadzenCategoryAxis Padding="12" />
+                                <RadzenLegend Visible="false" />
+                            </RadzenChart>
+
+                            <div style="font-size:11.5px; font-weight:700; color:#7dd3fc; padding-left:6px;">▼ Độ trễ WAN theo khung giờ (Thang đo độc lập: ms)</div>
+                            <RadzenChart style="height:135px;">
+                                <RadzenAreaSeries Smooth="true" Data="@_hourlyChartPoints" CategoryProperty="Label" ValueProperty="LatencyMs"
+                                                  Title="Độ trễ WAN TB (ms)" Stroke="#38bdf8" Fill="url(#ispWaveSky)" StrokeWidth="2.4">
+                                    <RadzenMarkers MarkerType="MarkerType.Circle" />
+                                </RadzenAreaSeries>
+                                <RadzenValueAxis Min="0" FormatString="{0:0} ms">
+                                    <RadzenGridLines Visible="true" />
+                                </RadzenValueAxis>
+                                <RadzenCategoryAxis Padding="12" />
+                                <RadzenLegend Visible="false" />
+                            </RadzenChart>
+                        </div>
+                    }
+                    else
+                    {
+                        <RadzenChart style="height:265px;">
+                            @if (_chartMetric == "speed")
+                            {
+                                <RadzenAreaSeries Smooth="true" Data="@_hourlyChartPoints" CategoryProperty="Label" ValueProperty="DownloadMbps"
+                                                  Title="Tốc độ tải TB (Mbps)" Stroke="#2dd4bf" Fill="url(#ispWaveTeal)" StrokeWidth="2.8">
+                                    <RadzenMarkers MarkerType="MarkerType.Circle" />
+                                </RadzenAreaSeries>
+                                <RadzenValueAxis Min="0" FormatString="{0:0} Mbps">
+                                    <RadzenGridLines Visible="true" />
+                                </RadzenValueAxis>
+                            }
+                            else
+                            {
+                                <RadzenAreaSeries Smooth="true" Data="@_hourlyChartPoints" CategoryProperty="Label" ValueProperty="LatencyMs"
+                                                  Title="Độ trễ WAN TB (ms)" Stroke="#38bdf8" Fill="url(#ispWaveSky)" StrokeWidth="2.8">
+                                    <RadzenMarkers MarkerType="MarkerType.Circle" />
+                                </RadzenAreaSeries>
+                                <RadzenValueAxis Min="0" FormatString="{0:0} ms">
+                                    <RadzenGridLines Visible="true" />
+                                </RadzenValueAxis>
+                            }
+                            <RadzenCategoryAxis Padding="16" />
+                            <RadzenLegend Visible="false" />
+                        </RadzenChart>
+                    }
+                </div>
+            }
+        </RadzenCard>
+    </RadzenColumn>
+
+    <RadzenColumn Size="12" SizeLG="4">
+        <RadzenCard style="height:100%;">
+            <div class="soc-panel-header">
+                <span class="soc-panel-title">
+                    <RadzenIcon Icon="dns" style="font-size:18px; color:#a78bfa;" />
+                    <span>So sánh 3 Máy chủ DNS (ms)</span>
+                </span>
+            </div>
+            @if (_dnsComparePoints.Count == 0)
+            {
+                <div class="soc-muted" style="padding:2rem 0;">Chưa có số liệu so sánh DNS.</div>
+            }
+            else
+            {
+                <div class="soc-m4-chart">
+                    <RadzenChart style="height:265px;">
+                        <RadzenColumnSeries Data="@_dnsComparePoints" CategoryProperty="Label" ValueProperty="Ms" Title="Độ trễ DNS (ms)" Fills="@_dnsBarFills">
+                            <RadzenSeriesDataLabels Visible="true" />
+                        </RadzenColumnSeries>
+                        <RadzenCategoryAxis Padding="24" />
+                        <RadzenValueAxis Min="0" FormatString="{0:0} ms">
+                            <RadzenGridLines Visible="true" />
+                        </RadzenValueAxis>
+                        <RadzenLegend Visible="false" />
+                    </RadzenChart>
+                </div>
+            }
+        </RadzenCard>
+    </RadzenColumn>
+</RadzenRow>
+
+<!-- COLLAPSIBLE SETTINGS BAR (KEEPS HISTORY TABLE ABOVE THE FOLD) -->
+<div class="rz-mb-4">
+    <div class="soc-collapsible-bar" @onclick="@(() => _showConfig = !_showConfig)">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <RadzenIcon Icon="tune" style="font-size:18px; color:#a78bfa;" />
+            <strong style="font-size:13.5px; color:#f1f5f9;">Cấu hình Đo Chất lượng Internet Định kỳ</strong>
+            <span class="soc-cat-tag @(_settings.Enabled ? "teal" : "muted")">@(_settings.Enabled ? $"Đang bật: mỗi {_settings.IntervalMinutes} phút" : "Đang tắt")</span>
+            <span class="soc-muted">Đích: <code>@_settings.PingHost</code> • @_settings.PingSamplesCount gói Ping • DNS test: <code>@_settings.DnsTestDomain</code></span>
+        </div>
+        <span style="display:inline-flex; align-items:center; gap:4px; font-size:12.5px; font-weight:700; color:#5eead4;">
+            <span>@(_showConfig ? "Thu gọn" : "Mở cấu hình")</span>
+            <RadzenIcon Icon="@(_showConfig ? "expand_less" : "expand_more")" style="font-size:18px;" />
+        </span>
+    </div>
+
+    @if (_showConfig)
+    {
+        <RadzenCard class="rz-mt-2">
+            <RadzenRow Gap="1rem">
+                <RadzenColumn Size="12" SizeMD="4">
+                    <RadzenFormField Text="Chu kỳ tự động (phút, 5–240)" style="width:100%;">
+                        <RadzenNumeric @bind-Value="_settings.IntervalMinutes" Min="5" Max="240" TValue="int" style="width:100%;" />
+                    </RadzenFormField>
+                </RadzenColumn>
+                <RadzenColumn Size="12" SizeMD="4">
+                    <RadzenFormField Text="Đích đo Ping / Jitter (IP hoặc tên miền)" style="width:100%;">
+                        <RadzenTextBox @bind-Value="_settings.PingHost" style="width:100%;" />
+                    </RadzenFormField>
+                </RadzenColumn>
+                <RadzenColumn Size="12" SizeMD="4">
+                    <RadzenFormField Text="Số gói Ping mỗi lần đo (3–10)" style="width:100%;">
+                        <RadzenNumeric @bind-Value="_settings.PingSamplesCount" Min="3" Max="10" TValue="int" style="width:100%;" />
+                    </RadzenFormField>
+                </RadzenColumn>
+                <RadzenColumn Size="12" SizeMD="4">
+                    <RadzenFormField Text="Tên miền kiểm tra DNS" style="width:100%;">
+                        <RadzenTextBox @bind-Value="_settings.DnsTestDomain" style="width:100%;" />
+                    </RadzenFormField>
+                </RadzenColumn>
+                <RadzenColumn Size="12" SizeMD="8">
+                    <RadzenFormField Text="URL tải thử đo tốc độ Download (tối đa 5 MB)" style="width:100%;">
+                        <RadzenTextBox @bind-Value="_settings.SpeedTestUrl" style="width:100%;" />
+                    </RadzenFormField>
+                </RadzenColumn>
+            </RadzenRow>
+
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Wrap="FlexWrap.Wrap" Gap="1rem" class="rz-mt-3">
+                <RadzenStack Orientation="Orientation.Horizontal" Wrap="FlexWrap.Wrap" Gap="1.25rem">
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem">
+                        <RadzenSwitch @bind-Value="_settings.Enabled" />
+                        <span style="font-size:13px;">Tự động đo chất lượng Internet định kỳ dưới nền</span>
+                    </RadzenStack>
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem">
+                        <RadzenSwitch @bind-Value="_settings.EnableDownloadSpeedTest" />
+                        <span style="font-size:13px;">Kèm đo tốc độ tải xuống (Download Mbps)</span>
+                    </RadzenStack>
+                </RadzenStack>
+                <RadzenButton Text="Lưu cấu hình đo Internet" Icon="save" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                              Click="SaveSettings" />
+            </RadzenStack>
+        </RadzenCard>
+    }
+</div>
+
+<!-- HISTORY TABLE -->
+<RadzenCard>
+    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Wrap="FlexWrap.Wrap" Gap="0.75rem" class="rz-mb-3">
+        <div>
+            <RadzenText TextStyle="TextStyle.Subtitle1" style="margin:0; font-weight:700;">
+                Lịch sử Các lần Đo Chất lượng Internet (@_vm.RecentRecords.Count bản ghi gần nhất)
+            </RadzenText>
+            <div class="soc-muted">Dữ liệu lưu dài hạn tới 30 ngày trong SQLite để lập báo cáo phân tích giờ cao điểm.</div>
+        </div>
+        <RadzenButton Text="Xóa lịch sử" Icon="delete_sweep" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Size="ButtonSize.Small"
+                      Click="ClearHistoryAsync" />
+    </RadzenStack>
+
+    <RadzenDataGrid Data="@_vm.RecentRecords" TItem="IspQualityRecord" AllowSorting="true" AllowPaging="true" PageSize="12"
+                    Density="Density.Compact" EmptyText="Chưa có lịch sử đo chất lượng Internet.">
+        <Columns>
+            <RadzenDataGridColumn Property="MeasuredAtVn" Title="Thời gian (VN)" Width="175px">
+                <Template Context="r">
+                    <div><strong>@r.MeasuredAtVn</strong></div>
+                    <div class="soc-muted">@r.TriggerSource (@r.TargetHost)</div>
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn Property="AvgLatencyMs" Title="Độ trễ / Jitter" Width="200px">
+                <Template Context="r">
+                    <div><strong>@r.AvgLatencyMs ms</strong></div>
+                    <div class="soc-muted">Jitter: @r.JitterMs ms (Min @r.MinLatencyMs / Max @r.MaxLatencyMs)</div>
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn Property="PacketLossPct" Title="Mất gói" Width="95px">
+                <Template Context="r">
+                    <RadzenBadge BadgeStyle="@(r.PacketLossPct == 0 ? BadgeStyle.Success : BadgeStyle.Danger)" Text="@($"{r.PacketLossPct}%")" IsPill="true" />
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn Title="DNS (8.8.8.8 / 1.1.1.1 / ISP)" Width="220px" Sortable="false">
+                <Template Context="r">
+                    <code>@(r.GoogleDnsMs.HasValue ? $"{r.GoogleDnsMs}ms" : "-") / @(r.CloudflareDnsMs.HasValue ? $"{r.CloudflareDnsMs}ms" : "-") / @(r.IspLocalDnsMs.HasValue ? $"{r.IspLocalDnsMs}ms" : "-")</code>
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn Property="DownloadMbps" Title="Tốc độ tải" Width="135px">
+                <Template Context="r">
+                    <div><strong>@(r.DownloadMbps.HasValue ? $"{r.DownloadMbps} Mbps" : "-")</strong></div>
+                    @if (r.DownloadBytes > 0)
+                    {
+                        <div class="soc-muted">@(r.DownloadBytes / 1024) KB</div>
+                    }
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn Property="QualityGrade" Title="Đánh giá" Width="115px">
+                <Template Context="r">
+                    <RadzenBadge BadgeStyle="@GradeBadge(r.QualityGrade)" Text="@r.QualityGrade" IsPill="true" />
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn Property="Notes" Title="Ghi chú" />
+        </Columns>
+    </RadzenDataGrid>
+</RadzenCard>
+
+@code {
+    private sealed record HourlyChartRow(string Label, double? LatencyMs, double? DownloadMbps);
+    private sealed record DnsCompareRow(string Label, double Ms);
+
+    private int _selectedDays = 7;
+    private bool _measuring;
+    private bool _showConfig = true;
+    private string _chartMetric = "both";
+    private readonly List<string> _dnsBarFills = new() { "#38bdf8", "#818cf8", "#2dd4bf" };
+    private IspQualityPageViewModel _vm = new();
+    private IspQualitySettings _settings = new();
+    private List<HourlyChartRow> _hourlyChartPoints = new();
+    private List<DnsCompareRow> _dnsComparePoints = new();
+
+    private string GetFastestDnsPrimaryTitle()
+    {
+        var raw = _vm.FastestDnsLabel ?? "-";
+        var idx = raw.IndexOf('(');
+        return idx > 0 ? raw[..idx].Trim() : raw;
+    }
+
+    private string GetFastestDnsSubtext()
+    {
+        var raw = _vm.FastestDnsLabel ?? string.Empty;
+        var idx = raw.IndexOf('(');
+        if (idx >= 0)
+        {
+            var detail = raw[idx..].Replace("(", "").Replace(")", " • ").Trim().TrimEnd('•').Trim();
+            return $"{detail} (Nội mạng: {_vm.ActiveLocalDnsServer})";
+        }
+        return $"DNS nội mạng: {_vm.ActiveLocalDnsServer}";
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task OnDaysChangedAsync(int days)
+    {
+        _selectedDays = days;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        using var scope = ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        _vm = await IspService.BuildPageViewModelAsync(db, _selectedDays);
+        _settings = new IspQualitySettings
+        {
+            Enabled = _vm.Settings.Enabled,
+            IntervalMinutes = _vm.Settings.IntervalMinutes,
+            PingHost = _vm.Settings.PingHost,
+            PingSamplesCount = _vm.Settings.PingSamplesCount,
+            DnsTestDomain = _vm.Settings.DnsTestDomain,
+            EnableDownloadSpeedTest = _vm.Settings.EnableDownloadSpeedTest,
+            SpeedTestUrl = _vm.Settings.SpeedTestUrl
+        };
+
+        var sampledHours = _vm.HourlyProfile.Where(h => h.SamplesCount > 0).ToList();
+        if (sampledHours.Count == 0)
+        {
+            _hourlyChartPoints = new List<HourlyChartRow>();
+        }
+        else
+        {
+            var minH = Math.Max(0, sampledHours.Min(h => h.Hour) - 1);
+            var maxH = Math.Min(23, sampledHours.Max(h => h.Hour) + 1);
+            _hourlyChartPoints = _vm.HourlyProfile
+                .Where(h => h.Hour >= minH && h.Hour <= maxH)
+                .Select(h => new HourlyChartRow(
+                    h.Label,
+                    h.SamplesCount > 0 ? (h.AvgLatencyMs ?? 0) : null,
+                    h.SamplesCount > 0 ? (h.AvgDownloadMbps ?? 0) : null))
+                .ToList();
+        }
+
+        _dnsComparePoints = new List<DnsCompareRow>();
+        if (_vm.AvgGoogleDnsMs.HasValue) _dnsComparePoints.Add(new("Google", _vm.AvgGoogleDnsMs.Value));
+        if (_vm.AvgCloudflareDnsMs.HasValue) _dnsComparePoints.Add(new("Cloudflare", _vm.AvgCloudflareDnsMs.Value));
+        if (_vm.AvgIspLocalDnsMs.HasValue) _dnsComparePoints.Add(new("ISP Nội bộ", _vm.AvgIspLocalDnsMs.Value));
+    }
+
+    private async Task MeasureNowAsync()
+    {
+        _measuring = true;
+        try
+        {
+            using var scope = ScopeFactory.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var rec = await IspService.MeasureAndSaveAsync(db, "Thủ công");
+            await LoadAsync();
+            var speedPart = rec.DownloadMbps.HasValue ? $" • {rec.DownloadMbps} Mbps" : string.Empty;
+            NotificationService.Notify(NotificationSeverity.Success, $"Đánh giá: {rec.QualityGrade}", $"Trễ {rec.AvgLatencyMs} ms, Jitter {rec.JitterMs} ms, Mất gói {rec.PacketLossPct}%{speedPart}");
+        }
+        finally
+        {
+            _measuring = false;
+        }
+    }
+
+    private void SaveSettings()
+    {
+        IspService.SaveSettings(_settings);
+        NotificationService.Notify(NotificationSeverity.Success, "Đã lưu cấu hình", "Cấu hình đo chất lượng đường Internet định kỳ đã được cập nhật.");
+    }
+
+    private async Task ExportCsvAsync()
+    {
+        using var scope = ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var cutoff = DateTime.UtcNow.AddDays(-_selectedDays);
+        var records = await db.IspQualityRecords
+            .Where(r => r.MeasuredAtUtc >= cutoff)
+            .OrderByDescending(r => r.MeasuredAtUtc)
+            .ToListAsync();
+
+        var bytes = IspService.BuildCsvBytes(records);
+        var fileName = $"schoolnet-isp-quality-{_selectedDays}d-{DateTime.UtcNow:yyyyMMdd-HHmmss}.csv";
+        await Js.InvokeVoidAsync("schoolNetHelpers.downloadBytes", fileName, "text/csv;charset=utf-8", Convert.ToBase64String(bytes));
+    }
+
+    private async Task ClearHistoryAsync()
+    {
+        var ok = await DialogService.Confirm("Xóa toàn bộ lịch sử đo chất lượng Internet trong SQLite?", "Xóa lịch sử ISP",
+            new ConfirmOptions { OkButtonText = "Xóa hết", CancelButtonText = "Hủy" });
+        if (ok != true) return;
+
+        using var scope = ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await db.IspQualityRecords.ExecuteDeleteAsync();
+        await LoadAsync();
+        NotificationService.Notify(NotificationSeverity.Success, "Đã xóa lịch sử", "Lịch sử đo chất lượng Internet đã được dọn sạch.");
+    }
+
+    private static BadgeStyle GradeBadge(string grade) => grade switch
+    {
+        "Tốt" => BadgeStyle.Success,
+        "Trung bình" => BadgeStyle.Warning,
+        "Kém" => BadgeStyle.Danger,
+        _ => BadgeStyle.Light
+    };
+}

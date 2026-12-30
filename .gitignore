@@ -7,8 +7,8 @@ obj/
 *.db-shm
 *.db-wal
 appsettings.Development.json
-telegram-settings.json
-threshold-settings.json
+*-settings.json
+*-state.json
+maintenance-windows.json
+security-watchdog.json
 App_Data/
-
-

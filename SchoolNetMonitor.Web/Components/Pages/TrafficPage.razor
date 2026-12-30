@@ -1,0 +1,380 @@
+@page "/Traffic"
+@page "/Traffic/Index"
+@implements IDisposable
+@inject RealNetworkInspectorService Inspector
+
+<PageTitle>Kết nối &amp; Lưu lượng Thật — SchoolNetMonitor</PageTitle>
+
+<RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Wrap="FlexWrap.Wrap" Gap="1rem" class="rz-mb-4">
+    <RadzenStack Gap="0.2rem">
+        <RadzenText TextStyle="TextStyle.H4" TagName="TagName.H1" style="margin:0; font-weight:800;">
+            Kết nối &amp; Lưu lượng Mạng Thật
+        </RadzenText>
+        <RadzenText TextStyle="TextStyle.Body2" class="soc-muted" style="margin:0;">
+            Đọc trực tiếp card mạng (NIC) của trạm máy chủ giám sát, bảng kết nối TCP thời gian thực và phân nhóm các cổng TCP đang mở lắng nghe.
+        </RadzenText>
+    </RadzenStack>
+    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem">
+        <RadzenBadge BadgeStyle="@(_autoRefresh ? BadgeStyle.Success : BadgeStyle.Light)" Text="@(_autoRefresh ? "LIVE • 5s" : "TẠM DỪNG")" IsPill="true" />
+        <RadzenButton Text="@(_autoRefresh ? "Tạm dừng" : "Tiếp tục")" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Secondary" Click="ToggleAuto" />
+        <RadzenButton Text="Làm mới ngay" Icon="refresh" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Primary" Click="Refresh" />
+    </RadzenStack>
+</RadzenStack>
+
+@if (_data != null)
+{
+    <RadzenRow Gap="1rem" class="rz-mb-4">
+        <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+            <div class="soc-bento-kpi soc-kpi-teal">
+                <div class="soc-kpi-title">Tốc độ Tải xuống (Download)</div>
+                <div class="soc-kpi-num" style="color:#2dd4bf;">@_data.TotalDownloadKBps <span style="font-size:15px;">KB/s</span></div>
+            </div>
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+            <div class="soc-bento-kpi soc-kpi-cyan">
+                <div class="soc-kpi-title">Tốc độ Tải lên (Upload)</div>
+                <div class="soc-kpi-num" style="color:#38bdf8;">@_data.TotalUploadKBps <span style="font-size:15px;">KB/s</span></div>
+            </div>
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+            <div class="soc-bento-kpi soc-kpi-violet">
+                <div class="soc-kpi-title">Kết nối TCP Hoạt động</div>
+                <div class="soc-kpi-num">@_data.TotalActiveTcpConnections</div>
+                <div class="soc-muted rz-mt-1">Established: <strong style="color:#2dd4bf;">@_data.EstablishedTcpConnections</strong></div>
+            </div>
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+            <div class="soc-bento-kpi soc-kpi-coral">
+                <div class="soc-kpi-title">Cổng TCP Đang Lắng nghe</div>
+                <div class="soc-kpi-num">@_data.ListeningPortsCount <span style="font-size:15px; color:#94a3b8;">cổng</span></div>
+                <div class="soc-muted rz-mt-1">Gộp gọn trong @_data.ListeningPortGroups.Count nhóm dịch vụ</div>
+            </div>
+        </RadzenColumn>
+    </RadzenRow>
+
+    <!-- COMPACT ACTIVE NIC STRIP (EXPANDABLE IF MULTIPLE ADAPTERS) -->
+    var primaryNic = _data.Adapters.FirstOrDefault();
+    @if (primaryNic != null)
+    {
+        <div class="soc-nic-strip rz-mb-4">
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <span class="soc-live-dot"></span>
+                <strong style="color:#f8fafc;">Card mạng đang dùng: @primaryNic.Name</strong>
+                <span class="soc-muted">
+                    (<code>@primaryNic.LocalIp</code> → Gateway <code>@primaryNic.GatewayIp</code> • @primaryNic.SpeedMbps Mbps • Tổng ↓ @primaryNic.TotalReceivedMb / ↑ @primaryNic.TotalSentMb MB)
+                </span>
+            </div>
+            <RadzenButton Text="@(_showAllNics ? "Thu gọn card mạng" : $"Xem chi tiết ({_data.Adapters.Count} card)")"
+                          Icon="@(_showAllNics ? "expand_less" : "expand_more")"
+                          Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Secondary"
+                          Click="@(() => _showAllNics = !_showAllNics)" />
+        </div>
+    }
+
+    @if (_showAllNics)
+    {
+        <RadzenCard class="rz-mb-4">
+            <div class="soc-panel-header">
+                <span class="soc-panel-title">
+                    <RadzenIcon Icon="lan" style="font-size:18px; color:#2dd4bf;" />
+                    <span>Chi tiết Tất cả Card Mạng Vật lý Thật (@_data.Adapters.Count)</span>
+                </span>
+            </div>
+            <RadzenDataGrid Data="@_data.Adapters" TItem="NetworkAdapterInfo" AllowSorting="true" Density="Density.Compact">
+                <Columns>
+                    <RadzenDataGridColumn Property="Name" Title="Card mạng">
+                        <Template Context="nic">
+                            <strong>@nic.Name</strong>
+                            <div class="soc-muted">@nic.Description (@nic.Type)</div>
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn Property="LocalIp" Title="IP / Gateway" Width="210px">
+                        <Template Context="nic"><code>@nic.LocalIp</code> → <code>@nic.GatewayIp</code></Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn Property="SpeedMbps" Title="Tốc độ Link" Width="115px">
+                        <Template Context="nic">@nic.SpeedMbps Mbps</Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn Title="Down / Up hiện tại" Width="200px">
+                        <Template Context="nic"><strong style="color:#2dd4bf;">↓ @nic.DownloadKBps</strong> | ↑ @nic.UploadKBps KB/s</Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn Title="Tổng truyền (MB)" Width="180px">
+                        <Template Context="nic">↓ @nic.TotalReceivedMb / ↑ @nic.TotalSentMb MB</Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn Property="ErrorsAndDiscards" Title="Lỗi / Rớt" Width="95px" />
+                </Columns>
+            </RadzenDataGrid>
+        </RadzenCard>
+    }
+
+    <!-- SIDE-BY-SIDE MAIN WORKSPACE: TOP REMOTE PEERS (7 COLS) + TIERED LISTENING TCP PORTS (5 COLS) -->
+    <RadzenRow Gap="1rem">
+        <RadzenColumn Size="12" SizeLG="7">
+            <RadzenCard style="height:100%;">
+                <div class="soc-panel-header">
+                    <span class="soc-panel-title">
+                        <RadzenIcon Icon="public" style="font-size:18px; color:#38bdf8;" />
+                        <span>Top Địa chỉ IP Đích Đang Kết Nối</span>
+                    </span>
+                    <span class="soc-muted">@_data.TopRemotePeers.Count địa chỉ đích đang hoạt động</span>
+                </div>
+                <RadzenDataGrid Data="@_data.TopRemotePeers" TItem="RemotePeerSummary" AllowSorting="true" AllowFiltering="true"
+                                FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" AllowPaging="true" PageSize="10" Density="Density.Compact">
+                    <Columns>
+                        <RadzenDataGridColumn Property="RemoteAddress" Title="IP Đích & Phân loại">
+                            <Template Context="p">
+                                @{ var (catLabel, catCls) = ClassifyRemotePeer(p.RemoteAddress, p.PortsSample); }
+                                <div><code><strong>@p.RemoteAddress</strong></code></div>
+                                <div class="rz-mt-1"><span class="soc-cat-tag @catCls">@catLabel</span></div>
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="ConnectionCount" Title="Tổng phiên" Width="98px" Filterable="false" />
+                        <RadzenDataGridColumn Property="EstablishedCount" Title="Đang kết nối" Width="114px" Filterable="false" />
+                        <RadzenDataGridColumn Property="PortsSample" Title="Cổng đích" Width="125px" Filterable="false">
+                            <Template Context="p"><code>@FormatPortsSample(p.PortsSample)</code></Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="IsSuspicious" Title="Đánh giá" Width="145px" Filterable="false">
+                            <Template Context="p">
+                                <RadzenBadge BadgeStyle="@(p.IsSuspicious ? BadgeStyle.Danger : BadgeStyle.Success)"
+                                             Text="@(p.IsSuspicious ? $"Nghi vấn (≥{_data.SuspiciousTcpThreshold})" : "Bình thường")" IsPill="true" />
+                            </Template>
+                        </RadzenDataGridColumn>
+                    </Columns>
+                </RadzenDataGrid>
+            </RadzenCard>
+        </RadzenColumn>
+
+        <!-- GROUPED LISTENING TCP PORTS RIGHT BESIDE TOP PEERS -->
+        <RadzenColumn Size="12" SizeLG="5">
+            <RadzenCard class="soc-ports-panel" style="height:100%;">
+                <div class="soc-panel-header">
+                    <span class="soc-panel-title">
+                        <RadzenIcon Icon="hub" style="font-size:18px; color:#2dd4bf;" />
+                        <span>Cổng TCP Mở Lắng Nghe (@_data.ListeningPorts.Count cổng)</span>
+                    </span>
+                </div>
+
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween"
+                             Wrap="FlexWrap.Wrap" Gap="0.5rem" class="rz-mb-3">
+                    <RadzenSelectBar @bind-Value="_groupMode" TValue="string" Size="ButtonSize.ExtraSmall">
+                        <Items>
+                            <RadzenSelectBarItem Text="Theo Dịch vụ" Value="@("service")" />
+                            <RadzenSelectBarItem Text="Theo .exe" Value="@("process")" />
+                        </Items>
+                    </RadzenSelectBar>
+                    <RadzenTextBox @bind-Value="_portSearch" Placeholder="Lọc cổng / tiến trình..." style="width:175px;" />
+                </RadzenStack>
+
+                <RadzenStack Gap="0.75rem" style="max-height:540px; overflow-y:auto; padding-right:2px;">
+                    @foreach (var grp in GetDisplayedPortGroups())
+                    {
+                        var isEphemeral = grp.GroupKey.Contains("ephemeral", StringComparison.OrdinalIgnoreCase) || grp.Ports.Count >= 20;
+                        var previewLimit = isEphemeral ? 0 : 8;
+                        var isExpanded = IsGroupExpanded(grp);
+                        var visiblePorts = isExpanded || grp.Ports.Count <= previewLimit
+                            ? grp.Ports
+                            : grp.Ports.Take(previewLimit).ToList();
+
+                        <div class="soc-port-group soc-pg-@grp.AccentClass" style="padding:11px 13px;">
+                            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween"
+                                         Wrap="FlexWrap.Wrap" Gap="0.4rem" class="rz-mb-1">
+                                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.45rem">
+                                    <RadzenIcon Icon="@grp.Icon" style="font-size:16px; color:#2dd4bf;" />
+                                    <strong style="font-size:13px; color:var(--soc-text-strong);">@grp.Title</strong>
+                                    <span class="soc-kpi-chip @grp.AccentClass">@grp.Ports.Count cổng</span>
+                                </RadzenStack>
+
+                                @if (grp.Ports.Count > previewLimit)
+                                {
+                                    <RadzenButton Text="@(isExpanded ? "Thu gọn" : $"Xem {grp.Ports.Count} cổng")"
+                                                  Icon="@(isExpanded ? "expand_less" : "expand_more")"
+                                                  Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Secondary"
+                                                  Click="@(() => ToggleGroupExpand(grp.GroupKey))" />
+                                }
+                            </RadzenStack>
+
+                            <div class="soc-muted rz-mb-2" style="font-size:11.5px;">@grp.SummaryVi</div>
+
+                            @if (visiblePorts.Count > 0)
+                            {
+                                <div class="soc-port-chip-grid">
+                                    @foreach (var p in visiblePorts)
+                                    {
+                                        var chipMod = p.LikelyWebService
+                                            ? "web"
+                                            : p.SecurityLevel == "Cảnh báo LAN" ? "warn" : "";
+                                        var tagText = !string.IsNullOrWhiteSpace(p.ShortTag)
+                                            ? p.ShortTag
+                                            : (!string.IsNullOrWhiteSpace(p.ProcessName) ? p.ProcessName : "");
+
+                                        var procNote = string.IsNullOrWhiteSpace(p.ProcessName)
+                                            ? string.Empty
+                                            : $" | Tiến trình: {p.ProcessName} (PID {p.ProcessId})";
+                                        var portTooltip = $"TCP :{p.Port} — {p.ServiceName} | {p.BindScope}{procNote}";
+
+                                        <span class="soc-port-chip @chipMod" title="@portTooltip">
+                                            <span class="soc-port-num">:@p.Port</span>
+                                            @if (!string.IsNullOrWhiteSpace(tagText))
+                                            {
+                                                <span class="soc-port-tag">@tagText</span>
+                                            }
+                                            @if (p.IsExposedToLan && p.SecurityLevel == "Cảnh báo LAN")
+                                            {
+                                                <span class="soc-port-warn-dot" title="Mở trên toàn LAN (0.0.0.0)"></span>
+                                            }
+                                        </span>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                </RadzenStack>
+            </RadzenCard>
+        </RadzenColumn>
+    </RadzenRow>
+}
+
+@code {
+    private TrafficOverviewViewModel? _data;
+    private PeriodicTimer? _timer;
+    private CancellationTokenSource? _cts;
+    private bool _autoRefresh = true;
+    private bool _showAllNics;
+    private string _groupMode = "service";
+    private string _portSearch = string.Empty;
+    private readonly HashSet<string> _expandedGroups = new(StringComparer.OrdinalIgnoreCase);
+
+    private static (string Label, string Css) ClassifyRemotePeer(string ip, string ports)
+    {
+        if (string.IsNullOrWhiteSpace(ip)) return ("Không rõ", "muted");
+        if (ip == "127.0.0.1" || ip == "::1") return ("Nội bộ Localhost", "teal");
+        if (ip.StartsWith("192.168.") || ip.StartsWith("10.") || ip.StartsWith("172.16.") || ip.StartsWith("fe80:"))
+            return ("Mạng nội bộ LAN", "teal");
+        if (ip is "8.8.8.8" or "8.8.4.4" or "1.1.1.1" or "1.0.0.1")
+            return ("Máy chủ DNS Công cộng", "violet");
+        if (ip.StartsWith("2a03:2880:") || ip.StartsWith("157.240.") || ip.StartsWith("57.145."))
+            return ("Meta / Facebook / Messenger", "");
+        if (ip.StartsWith("142.250.") || ip.StartsWith("142.251.") || ip.StartsWith("172.217.") || ip.StartsWith("2001:4860:") || ip.StartsWith("2404:6800:"))
+            return ("Google / YouTube Cloud", "");
+        if (ip.StartsWith("13.107.") || ip.StartsWith("20.") || ip.StartsWith("52.") || ip.StartsWith("4.213.") || ip.StartsWith("2603:10"))
+            return ("Microsoft / Azure Cloud", "violet");
+        if (ip.StartsWith("104.16.") || ip.StartsWith("104.18.") || ip.StartsWith("172.67.") || ip.StartsWith("2606:4700:"))
+            return ("Cloudflare CDN", "amber");
+        if (ip.Contains(':'))
+            return (ports.Contains("443") ? "Internet IPv6 • HTTPS" : "Internet IPv6", "");
+        return (ports.Contains("443") ? "Internet Cloud • HTTPS" : "Internet WAN IPv4", "");
+    }
+
+    private static string FormatPortsSample(string ports)
+    {
+        if (string.IsNullOrWhiteSpace(ports)) return "-";
+        return ports.Trim() switch
+        {
+            "443" => ":443 (HTTPS)",
+            "80" => ":80 (HTTP)",
+            "53" => ":53 (DNS)",
+            "22" => ":22 (SSH)",
+            "3389" => ":3389 (RDP)",
+            _ => ports
+        };
+    }
+
+    protected override void OnInitialized()
+    {
+        Refresh();
+        _cts = new CancellationTokenSource();
+        _timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
+        _ = RunTimerLoopAsync(_cts.Token);
+    }
+
+    private async Task RunTimerLoopAsync(CancellationToken ct)
+    {
+        try
+        {
+            while (_timer != null && await _timer.WaitForNextTickAsync(ct))
+            {
+                if (_autoRefresh)
+                {
+                    await InvokeAsync(() =>
+                    {
+                        Refresh();
+                        StateHasChanged();
+                    });
+                }
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private void Refresh() => _data = Inspector.GetTrafficOverview();
+    private void ToggleAuto() => _autoRefresh = !_autoRefresh;
+
+    private bool IsGroupExpanded(ListeningPortGroup grp)
+        => !string.IsNullOrWhiteSpace(_portSearch) || _expandedGroups.Contains(grp.GroupKey);
+
+    private void ToggleGroupExpand(string groupKey)
+    {
+        if (!_expandedGroups.Add(groupKey))
+        {
+            _expandedGroups.Remove(groupKey);
+        }
+    }
+
+    private List<ListeningPortGroup> GetDisplayedPortGroups()
+    {
+        if (_data == null) return new List<ListeningPortGroup>();
+
+        var allPorts = _data.ListeningPortGroups.SelectMany(g => g.Ports).ToList();
+        var q = (_portSearch ?? string.Empty).Trim();
+
+        bool Matches(ListeningPortInfo p) =>
+            string.IsNullOrWhiteSpace(q)
+            || p.Port.ToString().Contains(q, StringComparison.OrdinalIgnoreCase)
+            || p.ServiceName.Contains(q, StringComparison.OrdinalIgnoreCase)
+            || p.ShortTag.Contains(q, StringComparison.OrdinalIgnoreCase)
+            || p.ProcessName.Contains(q, StringComparison.OrdinalIgnoreCase)
+            || p.DescriptionVi.Contains(q, StringComparison.OrdinalIgnoreCase);
+
+        if (_groupMode == "process")
+        {
+            return allPorts
+                .Where(Matches)
+                .GroupBy(p => string.IsNullOrWhiteSpace(p.ProcessName) ? "Tiến trình hệ thống / Chưa xác định" : p.ProcessName)
+                .OrderByDescending(g => g.Count())
+                .ThenBy(g => g.Key)
+                .Select((g, idx) => new ListeningPortGroup
+                {
+                    GroupKey = "proc_" + g.Key,
+                    Title = g.Key,
+                    Icon = g.Any(x => x.LikelyWebService) ? "language" : "memory",
+                    AccentClass = g.Any(x => x.LikelyWebService) ? "teal" : (g.Any(x => x.SecurityLevel == "Cảnh báo LAN") ? "coral" : "violet"),
+                    SummaryVi = g.Count() > 1
+                        ? $"Cùng 1 tiến trình đang giữ đồng thời {g.Count()} cổng TCP lắng nghe."
+                        : g.First().ServiceName,
+                    SortOrder = idx,
+                    Ports = g.OrderBy(x => x.Port).ToList()
+                })
+                .ToList();
+        }
+
+        return _data.ListeningPortGroups
+            .Select(g => new ListeningPortGroup
+            {
+                GroupKey = g.GroupKey,
+                Title = g.Title,
+                Icon = g.Icon,
+                AccentClass = g.AccentClass,
+                SummaryVi = g.SummaryVi,
+                SortOrder = g.SortOrder,
+                Ports = g.Ports.Where(Matches).ToList()
+            })
+            .Where(g => g.Ports.Count > 0)
+            .ToList();
+    }
+
+    public void Dispose()
+    {
+        try { _cts?.Cancel(); } catch { }
+        _timer?.Dispose();
+        _cts?.Dispose();
+    }
+}

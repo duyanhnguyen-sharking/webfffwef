@@ -1,0 +1,454 @@
+@page "/Nodes"
+@page "/Nodes/Index"
+@inject IServiceScopeFactory ScopeFactory
+@inject RealNetworkInspectorService Inspector
+@inject NotificationService NotificationService
+@inject DialogService DialogService
+@inject NavigationManager Nav
+
+<PageTitle>Thiết bị &amp; Dò quét LAN — SchoolNetMonitor</PageTitle>
+
+<RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Wrap="FlexWrap.Wrap" Gap="1rem" class="rz-mb-4">
+    <RadzenStack Gap="0.2rem">
+        <RadzenText TextStyle="TextStyle.H4" TagName="TagName.H1" style="margin:0; font-weight:800;">
+            Thiết bị Giám sát &amp; Dò quét LAN
+        </RadzenText>
+        <RadzenText TextStyle="TextStyle.Body2" class="soc-muted" style="margin:0;">
+            Quản lý thiết bị, cây quan hệ Cha–Con (Root-Cause) và dò quét thiết bị thật trong mạng nội bộ.
+        </RadzenText>
+    </RadzenStack>
+
+    <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem">
+        <RadzenButton Text="Quét toàn mạng ngay" Icon="refresh" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" IsBusy="_probing" Click="ProbeNowAsync" />
+    </RadzenStack>
+</RadzenStack>
+
+<!-- QUICK STATUS KPI STRIP (CLICK TO FILTER) -->
+@{
+    var onlineCount = _nodes.Count(n => n.IsEnabled && n.Status == NodeStatus.Online);
+    var issueCount = _nodes.Count(n => n.IsEnabled && (n.Status == NodeStatus.Offline || n.Status == NodeStatus.Warning));
+    var pausedCount = _nodes.Count(n => !n.IsEnabled);
+}
+<RadzenRow Gap="1rem" class="rz-mb-4">
+    <RadzenColumn Size="6" SizeLG="3">
+        <div class="soc-bento-kpi soc-kpi-cyan clickable @(_statusFilter == "all" ? "active-filter" : "")" @onclick="@(() => SetStatusFilter("all"))">
+            <div class="soc-kpi-title">Tổng Thiết bị Giám sát</div>
+            <div class="soc-kpi-num">@_nodes.Count</div>
+            <div class="soc-muted rz-mt-1">Trong @_zones.Count khu vực mạng • Bấm để xem tất cả</div>
+        </div>
+    </RadzenColumn>
+    <RadzenColumn Size="6" SizeLG="3">
+        <div class="soc-bento-kpi soc-kpi-teal clickable @(_statusFilter == "online" ? "active-filter" : "")" @onclick="@(() => SetStatusFilter("online"))">
+            <div class="soc-kpi-title">Đang Hoạt động (Online)</div>
+            <div class="soc-kpi-num" style="color:#2dd4bf;">@onlineCount</div>
+            <div class="soc-muted rz-mt-1">Kết nối ổn định • Bấm để lọc</div>
+        </div>
+    </RadzenColumn>
+    <RadzenColumn Size="6" SizeLG="3">
+        <div class="soc-bento-kpi @(issueCount > 0 ? "soc-kpi-rose" : "soc-kpi-violet") clickable @(_statusFilter == "issue" ? "active-filter" : "")" @onclick="@(() => SetStatusFilter("issue"))">
+            <div class="soc-kpi-title">Cảnh báo / Mất kết nối</div>
+            <div class="soc-kpi-num" style="color:@(issueCount > 0 ? "#fb7185" : "#2dd4bf");">@issueCount</div>
+            <div class="soc-muted rz-mt-1">Cần kiểm tra • Bấm để lọc</div>
+        </div>
+    </RadzenColumn>
+    <RadzenColumn Size="6" SizeLG="3">
+        <div class="soc-bento-kpi soc-kpi-coral clickable @(_statusFilter == "paused" ? "active-filter" : "")" @onclick="@(() => SetStatusFilter("paused"))">
+            <div class="soc-kpi-title">Tạm tắt Giám sát</div>
+            <div class="soc-kpi-num" style="color:#fbbf24;">@pausedCount</div>
+            <div class="soc-muted rz-mt-1">Không tính điểm rủi ro • Bấm để lọc</div>
+        </div>
+    </RadzenColumn>
+</RadzenRow>
+
+<RadzenTabs @bind-SelectedIndex="_activeTab" RenderMode="TabRenderMode.Client">
+    <Tabs>
+        <RadzenTabsItem Text="@($"1. Danh sách Thiết bị ({FilteredNodes.Count}/{_nodes.Count})")" Icon="devices">
+            <RadzenCard class="rz-mt-3">
+                <RadzenDataGrid Data="@FilteredNodes" TItem="NetworkNode" AllowSorting="true" AllowFiltering="true"
+                                FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" AllowPaging="true" PageSize="12"
+                                Density="Density.Compact" EmptyText="Không có thiết bị nào phù hợp bộ lọc hiện tại.">
+                    <Columns>
+                        <RadzenDataGridColumn Property="Name" Title="Tên thiết bị & Quan hệ Topo">
+                            <Template Context="n">
+                                <a href="/Nodes/Details/@n.Id" style="color:#2dd4bf; font-weight:700; text-decoration:none;">@n.Name</a>
+                                <div class="soc-muted" style="font-size:11.5px;">
+                                    @(n.ParentNode != null ? $"↳ Cha: {n.ParentNode.Name}" : "• Nút gốc (Root)")
+                                </div>
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="Zone.Name" Title="Khu vực, Tòa nhà & VLAN" Width="235px">
+                            <Template Context="n">
+                                <div>@(n.Zone?.Name ?? "-")</div>
+                                <div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:4px;">
+                                    <span class="soc-cat-tag violet">@n.Type</span>
+                                    @if (n.VlanId.HasValue)
+                                    {
+                                        <span class="soc-cat-tag teal">VLAN @n.VlanId</span>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(n.BuildingLocation))
+                                    {
+                                        <span class="soc-cat-tag muted">@n.BuildingLocation</span>
+                                    }
+                                </div>
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="HostAddress" Title="Đích kiểm tra" Width="200px">
+                            <Template Context="n">
+                                <code>@(n.SnmpEnabled ? $"{n.HostAddress}:{n.SnmpPort} (SNMPv2c)" : n.HostAddress.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? n.HostAddress : n.Port.HasValue ? $"{n.HostAddress}:{n.Port} (TCP)" : $"{n.HostAddress} (Ping)")</code>
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="Status" Title="Trạng thái" Width="125px" Filterable="false">
+                            <Template Context="n">
+                                <RadzenBadge BadgeStyle="@(!n.IsEnabled ? BadgeStyle.Light : StatusBadge(n.Status))"
+                                             Text="@(!n.IsEnabled ? "Tạm tắt" : n.Status.ToString())" IsPill="true" />
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Title="Giám sát" Width="90px" Sortable="false" Filterable="false">
+                            <Template Context="n">
+                                <RadzenSwitch Value="@n.IsEnabled" Change="@((bool val) => ToggleEnabledAsync(n, val))" />
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Title="Thao tác" Width="135px" Sortable="false" Filterable="false">
+                            <Template Context="n">
+                                <RadzenStack Orientation="Orientation.Horizontal" Gap="0.35rem">
+                                    <RadzenButton Text="Chi tiết" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Info" Variant="Variant.Outlined"
+                                                  Click="@(() => Nav.NavigateTo($"/Nodes/Details/{n.Id}"))" />
+                                    <RadzenButton Icon="delete" title="Xóa thiết bị" aria-label="Xóa thiết bị" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined"
+                                                  Click="@(() => ConfirmDeleteNodeAsync(n))" />
+                                </RadzenStack>
+                            </Template>
+                        </RadzenDataGridColumn>
+                    </Columns>
+                </RadzenDataGrid>
+            </RadzenCard>
+        </RadzenTabsItem>
+
+        <RadzenTabsItem Text="2. Dò quét Thiết bị LAN thật" Icon="wifi_find">
+            <RadzenCard class="rz-mt-3">
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Wrap="FlexWrap.Wrap" Gap="1rem" class="rz-mb-3">
+                    <div>
+                        <RadzenText TextStyle="TextStyle.Subtitle1" style="margin:0; font-weight:700;">
+                            Dò tìm thiết bị thật trên mạng LAN hiện tại (@_profile.InterfaceName — @_profile.LocalIpAddress)
+                        </RadzenText>
+                        <div class="soc-muted">Gateway: <code>@_profile.GatewayIp</code> • Subnet: <code>@_profile.SubnetMask</code></div>
+                    </div>
+                    <RadzenButton Text="Quét LAN ngay" Icon="search" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                                  IsBusy="_discovering" Click="DiscoverLanAsync" />
+                </RadzenStack>
+
+                <RadzenDataGrid Data="@_discovered" TItem="DiscoveredLanDevice" AllowSorting="true" Density="Density.Compact"
+                                EmptyText="Bấm 'Quét LAN ngay' để dò các thiết bị thật đang kết nối cùng Wi-Fi / LAN.">
+                    <Columns>
+                        <RadzenDataGridColumn Property="IpAddress" Title="Địa chỉ IP" Width="140px">
+                            <Template Context="d"><code>@d.IpAddress</code></Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="Hostname" Title="Tên thiết bị (Hostname)" />
+                        <RadzenDataGridColumn Property="MacAddress" Title="Địa chỉ MAC" Width="165px">
+                            <Template Context="d"><code>@d.MacAddress</code></Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="RoleHint" Title="Vai trò gợi ý" Width="165px" />
+                        <RadzenDataGridColumn Property="LatencyMs" Title="Ping" Width="95px">
+                            <Template Context="d">@($"{d.LatencyMs} ms")</Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Title="Hành động" Width="150px" Sortable="false">
+                            <Template Context="d">
+                                @if (d.AlreadyMonitored)
+                                {
+                                    <RadzenBadge BadgeStyle="BadgeStyle.Success" Text="Đang giám sát" IsPill="true" />
+                                }
+                                else
+                                {
+                                    <RadzenButton Text="+ Thêm giám sát" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Primary"
+                                                  Click="@(() => AddDiscoveredAsync(d))" />
+                                }
+                            </Template>
+                        </RadzenDataGridColumn>
+                    </Columns>
+                </RadzenDataGrid>
+            </RadzenCard>
+        </RadzenTabsItem>
+
+        <RadzenTabsItem Text="3. Thêm Thiết bị / Website mới" Icon="add_circle">
+            <RadzenCard class="rz-mt-3">
+                <RadzenRow Gap="1rem">
+                    <RadzenColumn Size="12" SizeMD="6">
+                        <RadzenFormField Text="Tên thiết bị / Website" style="width:100%;">
+                            <RadzenTextBox @bind-Value="_newName" Placeholder="VD: Cổng đào tạo Trường / Switch Lab A1" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                    <RadzenColumn Size="12" SizeMD="6">
+                        <RadzenFormField Text="Địa chỉ IP, Hostname hoặc URL (https://...)" style="width:100%;">
+                            <RadzenTextBox @bind-Value="_newHost" Placeholder="VD: 192.168.1.10 hoặc https://google.com" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                    <RadzenColumn Size="12" SizeMD="4">
+                        <RadzenFormField Text="Cổng TCP (để trống = ICMP Ping / HTTP)" style="width:100%;">
+                            <RadzenNumeric @bind-Value="_newPort" Min="1" Max="65535" TValue="int?" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                    <RadzenColumn Size="12" SizeMD="4">
+                        <RadzenFormField Text="Loại thiết bị" style="width:100%;">
+                            <RadzenDropDown @bind-Value="_newType" Data="@_nodeTypes" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                    <RadzenColumn Size="12" SizeMD="4">
+                        <RadzenFormField Text="Khu vực (Zone)" style="width:100%;">
+                            <RadzenDropDown @bind-Value="_newZoneId" Data="@_zones" TextProperty="Name" ValueProperty="Id" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                    <RadzenColumn Size="12" SizeMD="4">
+                        <RadzenFormField Text="Tòa nhà / Phòng (Quy hoạch Khuôn viên)" style="width:100%;">
+                            <RadzenTextBox @bind-Value="_newBuilding" Placeholder="VD: Tòa B - Phòng Lab 201" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                    <RadzenColumn Size="6" SizeMD="2">
+                        <RadzenFormField Text="VLAN ID (Tùy chọn)" style="width:100%;">
+                            <RadzenNumeric @bind-Value="_newVlanId" Min="1" Max="4094" TValue="int?" Placeholder="VD: 20" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                    <RadzenColumn Size="6" SizeMD="3">
+                        <RadzenFormField Text="Cổng SNMP UDP (161 / 1161)" style="width:100%;">
+                            <RadzenNumeric @bind-Value="_newSnmpPort" Min="1" Max="65535" TValue="int" Disabled="@(!_newSnmpEnabled)" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                    <RadzenColumn Size="12" SizeMD="3">
+                        <RadzenFormField Text="SNMP Community" style="width:100%;">
+                            <RadzenTextBox @bind-Value="_newSnmpCommunity" Disabled="@(!_newSnmpEnabled)" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                    <RadzenColumn Size="12">
+                        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.55rem">
+                            <RadzenSwitch @bind-Value="_newSnmpEnabled" />
+                            <span>Giám sát thiết bị Switch/Router này bằng giao thức chuẩn <strong>SNMP v2c (MIB-II sysUpTime &amp; ifTable)</strong> thay vì ICMP Ping</span>
+                        </RadzenStack>
+                    </RadzenColumn>
+                    <RadzenColumn Size="12" SizeMD="6">
+                        <RadzenFormField Text="Thiết bị cấp trên (Nút cha Root-Cause)" style="width:100%;">
+                            <RadzenDropDown @bind-Value="_newParentId" Data="@_nodes" TextProperty="Name" ValueProperty="Id" AllowClear="true" Placeholder="-- Nút gốc (không có cha) --" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                    <RadzenColumn Size="12" SizeMD="6">
+                        <div class="soc-info-strip" style="height:100%;">
+                            <span><strong style="color:#ffffff;">Mẹo Root-Cause:</strong> Gắn nút cha là Router Gateway để khi mất mạng tổng, hệ thống tự gom cảnh báo dây chuyền thay vì spam hàng chục thông báo.</span>
+                        </div>
+                    </RadzenColumn>
+                </RadzenRow>
+
+                <RadzenStack Orientation="Orientation.Horizontal" Gap="0.75rem" class="rz-mt-4">
+                    <RadzenButton Text="Lưu thiết bị mới" Icon="save" ButtonStyle="ButtonStyle.Primary" Click="CreateNodeAsync" />
+                </RadzenStack>
+            </RadzenCard>
+        </RadzenTabsItem>
+    </Tabs>
+</RadzenTabs>
+
+@code {
+    private List<NetworkNode> _nodes = new();
+    private List<NetworkZone> _zones = new();
+    private List<DiscoveredLanDevice> _discovered = new();
+    private ActiveNetworkProfile _profile = new();
+    private readonly NodeType[] _nodeTypes = Enum.GetValues<NodeType>();
+
+    private int _activeTab;
+    private string _statusFilter = "all";
+    private bool _probing;
+    private bool _discovering;
+
+    private List<NetworkNode> FilteredNodes => _statusFilter switch
+    {
+        "online" => _nodes.Where(n => n.IsEnabled && n.Status == NodeStatus.Online).ToList(),
+        "issue" => _nodes.Where(n => n.IsEnabled && (n.Status == NodeStatus.Offline || n.Status == NodeStatus.Warning)).ToList(),
+        "paused" => _nodes.Where(n => !n.IsEnabled).ToList(),
+        _ => _nodes
+    };
+
+    private void SetStatusFilter(string filter)
+    {
+        _statusFilter = filter;
+        _activeTab = 0;
+    }
+
+    private string _newName = string.Empty;
+    private string _newHost = string.Empty;
+    private int? _newPort;
+    private NodeType _newType = NodeType.Workstation;
+    private int _newZoneId;
+    private int? _newParentId;
+    private string _newBuilding = string.Empty;
+    private int? _newVlanId;
+    private bool _newSnmpEnabled;
+    private int _newSnmpPort = 161;
+    private string _newSnmpCommunity = "public";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _profile = Inspector.GetActiveNetworkProfile();
+        await LoadNodesAsync();
+    }
+
+    private async Task LoadNodesAsync()
+    {
+        using var scope = ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        _zones = await db.NetworkZones.OrderBy(z => z.Id).ToListAsync();
+        _nodes = await db.NetworkNodes
+            .Include(n => n.Zone)
+            .Include(n => n.ParentNode)
+            .OrderBy(n => n.ZoneId)
+            .ThenBy(n => n.Id)
+            .ToListAsync();
+
+        if (_newZoneId == 0 && _zones.Count > 0)
+        {
+            _newZoneId = _zones.FirstOrDefault(z => z.Code == "LAB")?.Id ?? _zones[0].Id;
+        }
+    }
+
+    private async Task ProbeNowAsync()
+    {
+        _probing = true;
+        try
+        {
+            using var scope = ScopeFactory.CreateScope();
+            var cycle = scope.ServiceProvider.GetRequiredService<MonitoringCycleService>();
+            var count = await cycle.ExecuteCycleAsync();
+            await LoadNodesAsync();
+            NotificationService.Notify(NotificationSeverity.Success, "Đã quét kiểm tra", $"Hoàn tất kiểm tra {count} thiết bị.");
+        }
+        finally
+        {
+            _probing = false;
+        }
+    }
+
+    private async Task ToggleEnabledAsync(NetworkNode node, bool enabled)
+    {
+        using var scope = ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var entity = await db.NetworkNodes.FirstOrDefaultAsync(n => n.Id == node.Id);
+        if (entity != null)
+        {
+            entity.IsEnabled = enabled;
+            await db.SaveChangesAsync();
+            node.IsEnabled = enabled;
+            NotificationService.Notify(NotificationSeverity.Info, node.Name, enabled ? "Đã BẬT giám sát." : "Đã TẮT tạm thời.");
+        }
+    }
+
+    private async Task ConfirmDeleteNodeAsync(NetworkNode node)
+    {
+        var ok = await DialogService.Confirm(
+            $"Xác nhận xóa thiết bị '{node.Name}' ({node.HostAddress}) khỏi danh sách giám sát?",
+            "Xóa thiết bị",
+            new ConfirmOptions { OkButtonText = "Xóa", CancelButtonText = "Hủy" });
+
+        if (ok != true) return;
+
+        using var scope = ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var children = await db.NetworkNodes.Where(n => n.ParentNodeId == node.Id).ToListAsync();
+        foreach (var ch in children) ch.ParentNodeId = null;
+
+        var entity = await db.NetworkNodes.FirstOrDefaultAsync(n => n.Id == node.Id);
+        if (entity != null)
+        {
+            db.NetworkNodes.Remove(entity);
+            await db.SaveChangesAsync();
+            NotificationService.Notify(NotificationSeverity.Success, "Đã xóa thiết bị", node.Name);
+            await LoadNodesAsync();
+        }
+    }
+
+    private async Task DiscoverLanAsync()
+    {
+        _discovering = true;
+        try
+        {
+            _profile = Inspector.GetActiveNetworkProfile();
+            var monitored = _nodes.Select(n => n.HostAddress).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            _discovered = await Inspector.DiscoverLanDevicesAsync(monitored);
+            NotificationService.Notify(NotificationSeverity.Success, "Dò quét LAN hoàn tất", $"Tìm thấy {_discovered.Count} thiết bị thật trong mạng nội bộ.");
+        }
+        finally
+        {
+            _discovering = false;
+        }
+    }
+
+    private async Task AddDiscoveredAsync(DiscoveredLanDevice dev)
+    {
+        using var scope = ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        if (await db.NetworkNodes.AnyAsync(n => n.HostAddress == dev.IpAddress && n.Port == null))
+        {
+            dev.AlreadyMonitored = true;
+            return;
+        }
+
+        var lanZone = await db.NetworkZones.FirstOrDefaultAsync(z => z.Code == "LAB") ?? await db.NetworkZones.FirstAsync();
+        var gw = await db.NetworkNodes.FirstOrDefaultAsync(n => n.Type == NodeType.Gateway);
+        var displayName = !string.IsNullOrWhiteSpace(dev.Hostname) && dev.Hostname != "-"
+            ? $"{dev.Hostname} ({dev.IpAddress})"
+            : $"{dev.RoleHint} ({dev.IpAddress})";
+
+        db.NetworkNodes.Add(new NetworkNode
+        {
+            Name = displayName,
+            HostAddress = dev.IpAddress,
+            Type = dev.RoleHint.Contains("Gateway", StringComparison.OrdinalIgnoreCase) ? NodeType.Gateway : NodeType.Workstation,
+            ZoneId = lanZone.Id,
+            ParentNodeId = gw?.Id,
+            IsEnabled = true
+        });
+        await db.SaveChangesAsync();
+        dev.AlreadyMonitored = true;
+        await LoadNodesAsync();
+        NotificationService.Notify(NotificationSeverity.Success, "Đã thêm thiết bị", displayName);
+    }
+
+    private async Task CreateNodeAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_newName) || string.IsNullOrWhiteSpace(_newHost))
+        {
+            NotificationService.Notify(NotificationSeverity.Warning, "Thiếu thông tin", "Vui lòng nhập Tên thiết bị và Địa chỉ IP/URL.");
+            return;
+        }
+
+        using var scope = ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.NetworkNodes.Add(new NetworkNode
+        {
+            Name = _newName.Trim(),
+            HostAddress = _newHost.Trim(),
+            Port = _newPort,
+            Type = _newType,
+            ZoneId = _newZoneId,
+            ParentNodeId = _newParentId,
+            BuildingLocation = (_newBuilding ?? string.Empty).Trim(),
+            VlanId = _newVlanId,
+            SnmpEnabled = _newSnmpEnabled,
+            SnmpPort = Math.Clamp(_newSnmpPort <= 0 ? 161 : _newSnmpPort, 1, 65535),
+            SnmpCommunity = string.IsNullOrWhiteSpace(_newSnmpCommunity) ? "public" : _newSnmpCommunity.Trim(),
+            IsEnabled = true
+        });
+        await db.SaveChangesAsync();
+
+        NotificationService.Notify(NotificationSeverity.Success, "Thêm thành công", $"Đã thêm '{_newName.Trim()}' vào giám sát.");
+        _newName = string.Empty;
+        _newHost = string.Empty;
+        _newPort = null;
+        _newBuilding = string.Empty;
+        _newVlanId = null;
+        _newSnmpEnabled = false;
+        _activeTab = 0;
+        await LoadNodesAsync();
+    }
+
+    private static BadgeStyle StatusBadge(NodeStatus status) => status switch
+    {
+        NodeStatus.Online => BadgeStyle.Success,
+        NodeStatus.Warning => BadgeStyle.Warning,
+        NodeStatus.Offline => BadgeStyle.Danger,
+        _ => BadgeStyle.Light
+    };
+}

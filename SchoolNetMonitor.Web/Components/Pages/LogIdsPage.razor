@@ -1,0 +1,232 @@
+@page "/LogIds"
+@page "/LogIds/Index"
+@inject LogIdsService LogIdsService
+@inject TelegramAlertService TelegramService
+@inject NotificationService NotificationService
+@inject IJSRuntime Js
+
+<PageTitle>Phân tích Log &amp; IDS Chữ ký — SchoolNetMonitor</PageTitle>
+
+<RadzenStack Gap="0.2rem" class="rz-mb-4">
+    <RadzenText TextStyle="TextStyle.H4" TagName="TagName.H1" style="margin:0; font-weight:800;">
+        Đọc Log Proxy / Web Thật &amp; IDS Chữ ký
+    </RadzenText>
+    <RadzenText TextStyle="TextStyle.Body2" class="soc-muted" style="margin:0;">
+        Tự nhận diện Squid Proxy (gồm log từ /ProxyServer), Nginx/Apache, IIS W3C, Suricata eve.json; chạy 12 bộ luật chữ ký &amp; hành vi.
+    </RadzenText>
+</RadzenStack>
+
+<RadzenTabs RenderMode="TabRenderMode.Client">
+    <Tabs>
+        <RadzenTabsItem Text="1. Phân tích Log & Cảnh báo IDS" Icon="troubleshoot">
+            <RadzenRow Gap="1rem" class="rz-mt-3 rz-mb-4">
+                <RadzenColumn Size="12" SizeLG="6">
+                    <RadzenCard style="height:100%;">
+                        <RadzenText TextStyle="TextStyle.Subtitle1" style="margin:0 0 8px; font-weight:700;">Đọc trực tiếp tệp Log trên máy</RadzenText>
+                        <RadzenFormField Text="@($"Chọn nhanh tệp phát hiện trên máy ({_discovered.Count} tệp)")" style="width:100%;" class="rz-mb-2">
+                            <RadzenDropDown TValue="string" Data="@_discovered" TextProperty="Label" ValueProperty="FilePath"
+                                            Change="@(v => { if (v is string s) _localPath = s; })" Placeholder="-- Chọn tệp log --" style="width:100%;" />
+                        </RadzenFormField>
+                        <RadzenFormField Text="Đường dẫn tệp log thật" style="width:100%;" class="rz-mb-3">
+                            <RadzenTextBox @bind-Value="_localPath" style="width:100%;" />
+                        </RadzenFormField>
+                        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Wrap="FlexWrap.Wrap" Gap="0.5rem">
+                            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem">
+                                <RadzenSwitch @bind-Value="_sendTelegram" />
+                                <span style="font-size:12.5px;">Báo Telegram nếu có cảnh báo</span>
+                            </RadzenStack>
+                            <RadzenButton Text="Phân tích Log trên máy" Icon="play_arrow" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                                          IsBusy="_analyzing" Click="AnalyzeLocalAsync" />
+                        </RadzenStack>
+                    </RadzenCard>
+                </RadzenColumn>
+
+                <RadzenColumn Size="12" SizeLG="6">
+                    <RadzenCard style="height:100%; display:flex; flex-direction:column; justify-content:space-between;">
+                        <div>
+                            <RadzenText TextStyle="TextStyle.Subtitle1" style="margin:0 0 8px; font-weight:700;">Tải lên tệp Log thật (.log, .txt, .json, .jsonl)</RadzenText>
+                            <div class="soc-muted rz-mb-3">Hỗ trợ tối đa 25 MB / 50.000 dòng mỗi lần quét — tự nhận diện định dạng log ngay khi chọn tệp.</div>
+                            <div class="soc-dropzone rz-mb-3">
+                                <InputFile OnChange="HandleFileUploadAsync" accept=".log,.txt,.json,.jsonl,.csv" style="width:100%; color:#e2e8f0;" />
+                                <div class="soc-muted" style="font-size:11.5px;">Chọn tệp từ máy tính để phân tích chữ ký xâm nhập ngay lập tức.</div>
+                            </div>
+                        </div>
+                        <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+                            <span class="soc-muted" style="font-size:11.5px;">Định dạng hỗ trợ:</span>
+                            <span class="soc-cat-tag teal">Squid Proxy</span>
+                            <span class="soc-cat-tag">Nginx / Apache</span>
+                            <span class="soc-cat-tag violet">IIS W3C</span>
+                            <span class="soc-cat-tag amber">Suricata EVE JSON</span>
+                        </div>
+                    </RadzenCard>
+                </RadzenColumn>
+            </RadzenRow>
+
+            @if (_report != null)
+            {
+                @if (!string.IsNullOrEmpty(_report.ErrorMessage))
+                {
+                    <RadzenAlert AlertStyle="AlertStyle.Danger">@_report.ErrorMessage</RadzenAlert>
+                }
+                else
+                {
+                    <RadzenCard class="rz-mb-4">
+                        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Wrap="FlexWrap.Wrap" Gap="0.5rem" class="rz-mb-3">
+                            <div>
+                                <RadzenText TextStyle="TextStyle.Subtitle1" style="margin:0; font-weight:700;">Báo cáo IDS: <code>@_report.SourceLabel</code></RadzenText>
+                                <div class="soc-muted">Định dạng: <strong>@string.Join(", ", _report.DetectedFormats)</strong> • @_report.AnalyzedAtVn • @_report.AnalysisDurationMs ms</div>
+                            </div>
+                            <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem">
+                                <RadzenButton Text="Xuất CSV" Icon="download" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Secondary" Click="ExportCsvAsync" />
+                                <RadzenButton Text="Gửi Telegram" Icon="send" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Info" Click="SendTelegramAsync" />
+                            </RadzenStack>
+                        </RadzenStack>
+
+                        <RadzenRow Gap="1rem" class="rz-mb-4">
+                            <RadzenColumn Size="6" SizeLG="3">
+                                <div class="soc-bento-kpi soc-kpi-cyan">
+                                    <div class="soc-kpi-title">Bản ghi Đã đọc</div>
+                                    <div class="soc-kpi-num">@_report.ParsedEntriesCount</div>
+                                    <div class="soc-muted rz-mt-2">@_report.UniqueSourceIpsCount địa chỉ IP nguồn duy nhất</div>
+                                </div>
+                            </RadzenColumn>
+                            <RadzenColumn Size="6" SizeLG="3">
+                                <div class="soc-bento-kpi soc-kpi-teal">
+                                    <div class="soc-kpi-title">Sạch / Nghi vấn</div>
+                                    <div class="soc-kpi-num"><span style="color:#2dd4bf;">@_report.CleanEntriesCount</span> / <span style="color:#fb7185;">@_report.SuspiciousEntriesCount</span></div>
+                                    <div class="soc-muted rz-mt-2">Phân loại tự động qua 12 bộ luật IDS</div>
+                                </div>
+                            </RadzenColumn>
+                            <RadzenColumn Size="6" SizeLG="3">
+                                <div class="soc-bento-kpi @(_report.CriticalFindingsCount > 0 ? "soc-kpi-rose" : "soc-kpi-coral")">
+                                    <div class="soc-kpi-title">Cảnh báo IDS Chữ ký</div>
+                                    <div class="soc-kpi-num" style="font-size:23px;"><span style="color:#fb7185;">@_report.CriticalFindingsCount</span> Crit / <span style="color:#fbbf24;">@_report.WarningFindingsCount</span> Warn</div>
+                                    <div class="soc-muted rz-mt-2">Tổng cộng @_report.Findings.Count phát hiện chi tiết</div>
+                                </div>
+                            </RadzenColumn>
+                            <RadzenColumn Size="6" SizeLG="3">
+                                <div class="soc-bento-kpi soc-kpi-violet">
+                                    <div class="soc-kpi-title">Proxy Denied / Header Leak</div>
+                                    <div class="soc-kpi-num">@_report.ProxyDeniedCount / @_report.ProxyHeaderLeakCount</div>
+                                    <div class="soc-muted rz-mt-2">Truy cập bị chặn / Dấu hiệu rò rỉ Proxy</div>
+                                </div>
+                            </RadzenColumn>
+                        </RadzenRow>
+
+                        <RadzenDataGrid Data="@_report.Findings" TItem="LogIdsFinding" AllowSorting="true" AllowFiltering="true"
+                                        FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" AllowPaging="true" PageSize="15"
+                                        Density="Density.Compact" EmptyText="Không phát hiện chữ ký xâm nhập nào trong tệp log này.">
+                            <Columns>
+                                <RadzenDataGridColumn Property="LineNumber" Title="Dòng" Width="75px" />
+                                <RadzenDataGridColumn Property="RuleId" Title="Mã luật" Width="105px">
+                                    <Template Context="f"><RadzenBadge BadgeStyle="@(f.Severity == "Critical" ? BadgeStyle.Danger : BadgeStyle.Warning)" Text="@f.RuleId" IsPill="true" /></Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn Property="SourceIp" Title="IP Nguồn" Width="130px" />
+                                <RadzenDataGridColumn Property="RuleName" Title="Mối đe dọa" Width="220px" />
+                                <RadzenDataGridColumn Property="Evidence" Title="Bằng chứng & Khuyến nghị">
+                                    <Template Context="f">
+                                        <code style="white-space:normal; word-break:break-word;">@f.Evidence</code>
+                                        <div class="soc-muted" style="white-space:normal;">@f.Recommendation</div>
+                                    </Template>
+                                </RadzenDataGridColumn>
+                            </Columns>
+                        </RadzenDataGrid>
+                    </RadzenCard>
+                }
+            }
+        </RadzenTabsItem>
+
+        <RadzenTabsItem Text="@($"2. Bộ luật Chữ ký IDS ({_rules.Count})")" Icon="gavel">
+            <RadzenCard class="rz-mt-3">
+                <RadzenDataGrid Data="@_rules" TItem="IdsRuleDefinition" AllowSorting="true" Density="Density.Compact">
+                    <Columns>
+                        <RadzenDataGridColumn Property="RuleId" Title="Mã luật" Width="105px" />
+                        <RadzenDataGridColumn Property="Name" Title="Tên mối đe dọa" Width="230px" />
+                        <RadzenDataGridColumn Property="Severity" Title="Mức độ" Width="105px">
+                            <Template Context="r"><RadzenBadge BadgeStyle="@(r.Severity == "Critical" ? BadgeStyle.Danger : BadgeStyle.Warning)" Text="@r.Severity" IsPill="true" /></Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="PatternDescription" Title="Dấu hiệu nhận diện" />
+                    </Columns>
+                </RadzenDataGrid>
+            </RadzenCard>
+        </RadzenTabsItem>
+    </Tabs>
+</RadzenTabs>
+
+@code {
+    [SupplyParameterFromQuery(Name = "path")]
+    public string? QueryPath { get; set; }
+
+    private List<DiscoveredLogFile> _discovered = new();
+    private List<IdsRuleDefinition> _rules = new();
+    private string _localPath = string.Empty;
+    private bool _sendTelegram;
+    private bool _analyzing;
+    private LogIdsAnalysisReport? _report;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _discovered = LogIdsService.DiscoverLocalLogFiles();
+        _rules = LogIdsService.GetAllRules();
+        _localPath = !string.IsNullOrWhiteSpace(QueryPath) ? QueryPath : LogIdsService.SelfAccessLogPath;
+
+        if (!string.IsNullOrWhiteSpace(QueryPath))
+        {
+            await AnalyzeLocalAsync();
+        }
+    }
+
+    private async Task AnalyzeLocalAsync()
+    {
+        _analyzing = true;
+        try
+        {
+            _report = await LogIdsService.AnalyzeLocalFileAsync(_localPath);
+            if (_sendTelegram && string.IsNullOrEmpty(_report.ErrorMessage) && (_report.CriticalFindingsCount > 0 || _report.WarningFindingsCount > 0))
+            {
+                await SendTelegramAsync();
+            }
+        }
+        finally { _analyzing = false; }
+    }
+
+    private async Task HandleFileUploadAsync(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        if (file == null) return;
+        _analyzing = true;
+        try
+        {
+            await using var rawStream = file.OpenReadStream(maxAllowedSize: 26_214_400);
+            using var ms = new MemoryStream();
+            await rawStream.CopyToAsync(ms);
+            ms.Position = 0;
+            _report = await LogIdsService.AnalyzeUploadedFileAsync(ms, file.Name);
+            NotificationService.Notify(NotificationSeverity.Success, "Phân tích xong", $"Đã đọc {_report.ParsedEntriesCount} dòng từ {file.Name}.");
+            if (_sendTelegram && string.IsNullOrEmpty(_report.ErrorMessage) && (_report.CriticalFindingsCount > 0 || _report.WarningFindingsCount > 0))
+            {
+                await SendTelegramAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(NotificationSeverity.Error, "Lỗi đọc file", ex.Message);
+        }
+        finally { _analyzing = false; }
+    }
+
+    private async Task ExportCsvAsync()
+    {
+        if (_report == null) return;
+        var bytes = LogIdsService.BuildCsvReportBytes(_report);
+        var name = $"schoolnet-ids-{VietnamTimeHelper.Format(DateTime.UtcNow, "yyyyMMdd-HHmmss")}.csv";
+        await Js.InvokeVoidAsync("schoolNetHelpers.downloadBytes", name, "text/csv;charset=utf-8", Convert.ToBase64String(bytes));
+    }
+
+    private async Task SendTelegramAsync()
+    {
+        if (_report == null) return;
+        var (ok, msg) = await TelegramService.NotifyLogIdsSummaryAsync(_report);
+        NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Error, "Telegram IDS", msg);
+    }
+}

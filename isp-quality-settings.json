@@ -1,9 +1,0 @@
-{
-  "Enabled": true,
-  "IntervalMinutes": 30,
-  "PingHost": "8.8.8.8",
-  "PingSamplesCount": 5,
-  "DnsTestDomain": "google.com",
-  "EnableDownloadSpeedTest": true,
-  "SpeedTestUrl": "https://speed.cloudflare.com/__down?bytes=2000000"
-}

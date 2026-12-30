@@ -1,0 +1,520 @@
+@page "/UsbGuard"
+@page "/UsbGuard/Index"
+@implements IDisposable
+@inject UsbHardwareGuardService UsbService
+@inject NotificationService NotificationService
+@inject DialogService DialogService
+
+<PageTitle>Giám sát USB &amp; Phần cứng — SchoolNetMonitor</PageTitle>
+
+<RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Wrap="FlexWrap.Wrap" Gap="1rem" class="rz-mb-4">
+    <RadzenStack Gap="0.2rem">
+        <RadzenText TextStyle="TextStyle.H4" TagName="TagName.H1" style="margin:0; font-weight:800;">
+            Giám sát Cắm USB &amp; Phần cứng Vật lý (Chế độ Chỉ Đọc)
+        </RadzenText>
+        <RadzenText TextStyle="TextStyle.Body2" class="soc-muted" style="margin:0;">
+            Trạm cảm biến cục bộ (Chế độ Chỉ Đọc, an toàn cho chuột/bàn phím) — phát hiện USB lưu trữ, cáp điện thoại MTP, chia mạng 4G RNDIS; kết hợp <a href="/LabAgents" style="color:#38bdf8;">LabAgent</a> để giám sát từ xa toàn bộ máy con phòng thi.
+        </RadzenText>
+    </RadzenStack>
+
+    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap">
+        <RadzenBadge BadgeStyle="@(_cfg.Enabled ? BadgeStyle.Success : BadgeStyle.Light)"
+                     Text="@(_cfg.Enabled ? $"Cảm biến LIVE • {_cfg.PollIntervalSeconds}s" : "Tạm dừng")" IsPill="true" />
+        <RadzenButton Text="@(_res.ExamStrictActive ? "Chế độ Thi: ĐANG BẬT (Cấm USB)" : "Bật Chế độ Thi (Cấm USB)")"
+                      Icon="@(_res.ExamStrictActive ? "gpp_bad" : "gpp_maybe")"
+                      ButtonStyle="@(_res.ExamStrictActive ? ButtonStyle.Danger : ButtonStyle.Warning)"
+                      Variant="@(_res.ExamStrictActive ? Variant.Filled : Variant.Outlined)"
+                      Size="ButtonSize.Small" Click="ToggleExamMode" />
+        <RadzenButton Text="Quét USB ngay" Icon="usb" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
+                      IsBusy="_scanning" Click="ScanNowAsync" />
+        <RadzenButton Text="Chốt Phần cứng Đang Cắm Làm Chuẩn" Icon="verified" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                      IsBusy="_capturing" Click="CaptureBaselineAsync" />
+    </RadzenStack>
+</RadzenStack>
+
+<RadzenRow Gap="1rem" class="rz-mb-4">
+    <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+        <div class="soc-bento-kpi @(_res.Status == "Critical" ? "soc-kpi-rose" : _res.Status == "Warning" ? "soc-kpi-coral" : "soc-kpi-teal")">
+            <div class="soc-kpi-title">Trạng thái Cổng USB</div>
+            <div class="soc-kpi-num" style="font-size:20px; color:@StatusColor(_res.Status);">
+                @(_res.Status == "Critical" ? "BÁO ĐỘNG KHẨN" : _res.Status == "Warning" ? "PHÁT HIỆN USB LẠ" : "An toàn")
+            </div>
+            <div class="soc-muted rz-mt-2">Quét lúc: @_state.LastCheckedAtVn (@_res.ScanDurationMs ms)</div>
+        </div>
+    </RadzenColumn>
+    <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+        <div class="soc-bento-kpi soc-kpi-cyan">
+            <div class="soc-kpi-title">Ngoại vi Đang Kết nối</div>
+            <div class="soc-kpi-num">@_res.ConnectedCount <span style="font-size:14px; color:#94a3b8;">thiết bị</span></div>
+            <div class="soc-muted rz-mt-2">USB Lưu trữ: @_res.RemovableStorageCount • USB Mạng/4G: @_res.UsbNetworkCount</div>
+        </div>
+    </RadzenColumn>
+    <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+        <div class="soc-bento-kpi soc-kpi-teal">
+            <div class="soc-kpi-title">Kho Phần cứng Tin cậy</div>
+            <div class="soc-kpi-num" style="color:#2dd4bf;">@_cfg.TrustedDevices.Count <span style="font-size:15px; color:#fb7185;">/ @_cfg.BannedDevices.Count cấm</span></div>
+            <div class="soc-muted rz-mt-2">Thiết bị lạ / Vi phạm hiện tại: @_res.RogueCount</div>
+        </div>
+    </RadzenColumn>
+    <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+        <div class="soc-bento-kpi @(_res.ExamStrictActive ? "soc-kpi-rose" : "soc-kpi-violet")">
+            <div class="soc-kpi-title">Chế độ Bảo vệ Phòng thi</div>
+            <div class="soc-kpi-num" style="font-size:20px; color:@(_res.ExamStrictActive ? "#fb7185" : "#c4b5fd");">
+                @(_res.ExamStrictActive ? "NGHIÊM NGẶT" : "Tiêu chuẩn")
+            </div>
+            <div class="soc-muted rz-mt-2">@(_res.ExamStrictActive ? "Cấm mọi USB lưu trữ, điện thoại & USB 4G" : "Cảnh báo thiết bị ngoài Kho Tin cậy")</div>
+        </div>
+    </RadzenColumn>
+</RadzenRow>
+
+@if (_res.Findings.Count > 0)
+{
+    var hasCritical = _res.Findings.Any(f => f.Severity == "Critical");
+    <RadzenCard class="rz-mb-4" style="border: 1px solid rgba(244, 63, 94, 0.45);">
+        <RadzenAlert AlertStyle="@(hasCritical ? AlertStyle.Danger : AlertStyle.Warning)" Variant="Variant.Flat" Shade="Shade.Dark" AllowClose="false" class="rz-mb-3">
+            <strong>@_res.Summary</strong> — Hệ thống chỉ cảnh báo &amp; ghi nhận bằng chứng (không tự khóa chuột/bàn phím).
+        </RadzenAlert>
+
+        <RadzenDataGrid Data="@_res.Findings" TItem="UsbFindingItem" Density="Density.Compact">
+            <Columns>
+                <RadzenDataGridColumn Property="Severity" Title="Mức độ" Width="105px">
+                    <Template Context="f">
+                        <RadzenBadge BadgeStyle="@SeverityBadge(f.Severity)" Text="@f.Severity" IsPill="true" />
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Property="Name" Title="Thiết bị phát hiện" Width="240px">
+                    <Template Context="f">
+                        <strong>@f.Name</strong>
+                        @if (!string.IsNullOrWhiteSpace(f.DriveInfoText))
+                        {
+                            <div style="color:#fbbf24; font-size:12px; font-weight:700;">@f.DriveInfoText</div>
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Property="CategoryLabel" Title="Phân loại" Width="190px">
+                    <Template Context="f">
+                        <span>@f.CategoryLabel</span>
+                        <div class="soc-muted">Hãng: @f.VendorName</div>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Property="VidPid" Title="Mã cứng (VID:PID / Serial)" Width="175px">
+                    <Template Context="f">
+                        <code>@f.VidPid</code>
+                        <div class="soc-muted" style="font-size:11px;">SN: @f.SerialNumber</div>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Property="Reason" Title="Chi tiết cảnh báo" />
+                <RadzenDataGridColumn Title="Xử lý" Width="175px" Sortable="false">
+                    <Template Context="f">
+                        <RadzenStack Orientation="Orientation.Horizontal" Gap="0.35rem" Wrap="FlexWrap.Wrap">
+                            @if (f.AlertCode != "EXAM_USB_VIOLATION")
+                            {
+                                <RadzenButton Text="Tin cậy" Icon="check" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Success"
+                                              Click="@(() => ApproveFindingItem(f))" />
+                            }
+                            @if (f.AlertCode != "BANNED_USB")
+                            {
+                                <RadzenButton Text="Cấm USB" Icon="block" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined"
+                                              Click="@(() => BanDeviceItem(f.DeviceKey, f.VidPid, f.Name, f.Reason))" />
+                            }
+                        </RadzenStack>
+                    </Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+    </RadzenCard>
+}
+
+<RadzenTabs @bind-SelectedIndex="_activeTab" RenderMode="TabRenderMode.Client">
+    <Tabs>
+        <RadzenTabsItem Text="1. Thiết bị USB & Ngoại vi Đang Cắm" Icon="usb">
+            <RadzenCard class="rz-mt-3">
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Wrap="FlexWrap.Wrap" Gap="0.5rem" class="rz-mb-2">
+                    <RadzenText TextStyle="TextStyle.Subtitle1" style="margin:0; font-weight:800;">
+                        Danh sách Phần cứng USB Thực tế Đang Kết nối (@_res.CurrentDevices.Count)
+                    </RadzenText>
+                    <span class="soc-muted">@_res.Summary</span>
+                </RadzenStack>
+
+                <RadzenDataGrid Data="@_res.CurrentDevices" TItem="UsbDetectedDevice" AllowSorting="true" Density="Density.Compact"
+                                EmptyText="Chưa phát hiện thiết bị ngoại vi USB nào đang kết nối.">
+                    <Columns>
+                        <RadzenDataGridColumn Property="Name" Title="Tên thiết bị & Mã cứng (VID:PID)">
+                            <Template Context="d">
+                                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.45rem">
+                                    <RadzenIcon Icon="@CategoryIcon(d.CategoryCode)" style="font-size:18px; color:#38bdf8;" />
+                                    <div>
+                                        <strong>@d.Name</strong>
+                                        <div class="soc-muted" style="font-size:11.5px;">
+                                            <code>@d.VidPid</code> • SN: @d.SerialNumber
+                                        </div>
+                                        @if (!string.IsNullOrWhiteSpace(d.DriveInfoText))
+                                        {
+                                            <div style="color:#fbbf24; font-size:12px; font-weight:600;">@d.DriveInfoText</div>
+                                        }
+                                    </div>
+                                </RadzenStack>
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="CategoryLabel" Title="Nhóm phần cứng" Width="210px" />
+                        <RadzenDataGridColumn Property="VendorName" Title="Hãng nhận diện" Width="165px" />
+                        <RadzenDataGridColumn Title="Trạng thái" Width="140px" Sortable="false">
+                            <Template Context="d">
+                                @{ var st = GetDeviceBadge(d); }
+                                <RadzenBadge BadgeStyle="@st.Style" Text="@st.Label" IsPill="true" />
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Title="Thao tác" Width="170px" Sortable="false">
+                            <Template Context="d">
+                                <RadzenStack Orientation="Orientation.Horizontal" Gap="0.35rem">
+                                    @if (!IsTrusted(d.DeviceKey))
+                                    {
+                                        <RadzenButton Text="Tin cậy" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Success" Variant="Variant.Outlined"
+                                                      Click="@(() => ApproveRawDevice(d))" />
+                                    }
+                                    @if (!IsBanned(d.DeviceKey))
+                                    {
+                                        <RadzenButton Text="Cấm" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined"
+                                                      Click="@(() => BanDeviceItem(d.DeviceKey, d.VidPid, d.Name, $"Chặn thủ công ({d.CategoryLabel})"))" />
+                                    }
+                                </RadzenStack>
+                            </Template>
+                        </RadzenDataGridColumn>
+                    </Columns>
+                </RadzenDataGrid>
+
+                <div class="soc-muted rz-mt-3" style="padding:10px 14px; border-radius:10px; background:rgba(15, 23, 42, 0.55); border:1px solid rgba(56, 189, 248, 0.18); line-height:1.65;">
+                    <strong style="color:#e2e8f0;">Gợi ý Demo Bảo vệ Đồ án (10 giây — An toàn 100%):</strong>
+                    (1) Bấm <strong>Chốt Phần cứng Đang Cắm Làm Chuẩn</strong> để lưu chuột/bàn phím/webcam hiện tại →
+                    (2) Bấm <strong>Bật Chế độ Thi (Cấm USB)</strong> ở góc phải trên →
+                    (3) Cắm 1 chiếc <strong>USB thật</strong> hoặc <strong>cáp điện thoại</strong> vào laptop: sau ~2 giây màn hình tự động bật báo động đỏ kèm dung lượng ổ USB, đồng thời đẩy sang trang <strong>Sự cố</strong> và báo <strong>Telegram</strong>!
+                </div>
+            </RadzenCard>
+        </RadzenTabsItem>
+
+        <RadzenTabsItem Text="2. Kho Phần cứng Tin cậy & Danh sách Cấm" Icon="verified_user">
+            <RadzenRow Gap="1rem" class="rz-mt-3">
+                <RadzenColumn Size="12" SizeLG="7">
+                    <RadzenCard style="height:100%;">
+                        <RadzenText TextStyle="TextStyle.Subtitle1" style="margin:0 0 8px; font-weight:800;">
+                            Kho Phần cứng Tin cậy Đã Chốt (@_cfg.TrustedDevices.Count)
+                        </RadzenText>
+                        <div class="soc-muted rz-mb-2">
+                            Các thiết bị chuột, bàn phím, webcam chuẩn của máy. Nếu 2 chiếc USB cùng hãng nhưng khác số Serial phần cứng, hệ thống vẫn phân biệt chính xác.
+                        </div>
+                        <RadzenDataGrid Data="@_cfg.TrustedDevices" TItem="UsbTrustedDeviceItem" AllowPaging="true" PageSize="8" Density="Density.Compact"
+                                        EmptyText="Chưa chốt Kho Phần cứng Tin cậy.">
+                            <Columns>
+                                <RadzenDataGridColumn Property="Name" Title="Thiết bị chuẩn">
+                                    <Template Context="t">
+                                        <strong>@t.Name</strong>
+                                        <div class="soc-muted">@t.CategoryLabel • @t.VendorName</div>
+                                    </Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn Property="VidPid" Title="VID:PID / Serial" Width="170px">
+                                    <Template Context="t">
+                                        <code>@t.VidPid</code>
+                                        <div class="soc-muted" style="font-size:11px;">SN: @t.SerialNumber</div>
+                                    </Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn Property="ApprovedAtVn" Title="Ngày duyệt" Width="135px" />
+                                <RadzenDataGridColumn Title="Gỡ" Width="70px" Sortable="false">
+                                    <Template Context="t">
+                                        <RadzenButton Icon="delete" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined"
+                                                      Click="@(() => RemoveTrusted(t.DeviceKey))" />
+                                    </Template>
+                                </RadzenDataGridColumn>
+                            </Columns>
+                        </RadzenDataGrid>
+                    </RadzenCard>
+                </RadzenColumn>
+
+                <RadzenColumn Size="12" SizeLG="5">
+                    <RadzenCard style="height:100%;">
+                        <RadzenText TextStyle="TextStyle.Subtitle1" style="margin:0 0 8px; font-weight:800;">
+                            Danh sách Cấm USB (Blacklist: @_cfg.BannedDevices.Count)
+                        </RadzenText>
+                        <div class="soc-muted rz-mb-2">
+                            Thiết bị nằm trong danh sách này hễ cắm vào máy sẽ lập tức báo động mức Critical &amp; gửi Telegram.
+                        </div>
+                        <RadzenDataGrid Data="@_cfg.BannedDevices" TItem="UsbBannedDeviceItem" Density="Density.Compact"
+                                        EmptyText="Chưa có thiết bị USB nào bị cấm.">
+                            <Columns>
+                                <RadzenDataGridColumn Property="Name" Title="Thiết bị cấm">
+                                    <Template Context="b">
+                                        <strong style="color:#fb7185;">@b.Name</strong>
+                                        <div class="soc-muted"><code>@b.VidPid</code> • @b.BannedAtVn</div>
+                                    </Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn Property="Reason" Title="Lý do" />
+                                <RadzenDataGridColumn Title="Gỡ" Width="68px" Sortable="false">
+                                    <Template Context="b">
+                                        <RadzenButton Text="Gỡ" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Secondary"
+                                                      Click="@(() => Unban(b.DeviceKey))" />
+                                    </Template>
+                                </RadzenDataGridColumn>
+                            </Columns>
+                        </RadzenDataGrid>
+                    </RadzenCard>
+                </RadzenColumn>
+            </RadzenRow>
+        </RadzenTabsItem>
+
+        <RadzenTabsItem Text="3. Nhật ký Cắm / Rút & Cấu hình" Icon="history">
+            <RadzenCard class="rz-mt-3 rz-mb-4">
+                <RadzenRow Gap="1rem" class="rz-mb-3">
+                    <RadzenColumn Size="12" SizeMD="4">
+                        <RadzenFormField Text="Chu kỳ quét PnP đầy đủ (giây, 5 - 120)" style="width:100%;">
+                            <RadzenNumeric @bind-Value="_cfg.PollIntervalSeconds" Min="5" Max="120" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                    <RadzenColumn Size="12" SizeMD="4">
+                        <RadzenFormField Text="Chống spam báo trùng Telegram (phút)" style="width:100%;">
+                            <RadzenNumeric @bind-Value="_cfg.AlertCooldownMinutes" Min="1" Max="1440" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                </RadzenRow>
+
+                <RadzenStack Orientation="Orientation.Horizontal" Wrap="FlexWrap.Wrap" Gap="1.2rem" class="rz-mb-3">
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.45rem">
+                        <RadzenSwitch @bind-Value="_cfg.Enabled" /><span>Tự động canh cổng USB nền (Chỉ đọc)</span>
+                    </RadzenStack>
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.45rem">
+                        <RadzenSwitch @bind-Value="_cfg.HideSystemHubsAndInternal" /><span>Ẩn USB Root Hub &amp; Bluetooth tích hợp của mainboard</span>
+                    </RadzenStack>
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.45rem">
+                        <RadzenSwitch @bind-Value="_cfg.StrictExamUsbAlertMode" /><span>Chế độ Thi: Cấm mọi USB lưu trữ &amp; Điện thoại</span>
+                    </RadzenStack>
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.45rem">
+                        <RadzenSwitch @bind-Value="_cfg.LinkWithProxyExamMode" /><span>Tự bật nghiêm ngặt khi Forward Proxy bật Phòng thi</span>
+                    </RadzenStack>
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.45rem">
+                        <RadzenSwitch @bind-Value="_cfg.SyncAlertsToIncidents" /><span>Đẩy cảnh báo sang Sự cố &amp; Dashboard</span>
+                    </RadzenStack>
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.45rem">
+                        <RadzenSwitch @bind-Value="_cfg.NotifyTelegram" /><span>Gửi cảnh báo Telegram</span>
+                    </RadzenStack>
+                </RadzenStack>
+
+                <RadzenButton Text="Lưu cấu hình USB Guard" Icon="save" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Primary" Click="SaveSettings" />
+            </RadzenCard>
+
+            <RadzenCard>
+                <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.SpaceBetween" AlignItems="AlignItems.Center" class="rz-mb-2">
+                    <RadzenText TextStyle="TextStyle.Subtitle1" style="margin:0; font-weight:800;">
+                        Nhật ký Cắm / Rút Thiết bị Thời gian thực (@_state.Events.Count)
+                    </RadzenText>
+                    <RadzenButton Text="Xóa nhật ký" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Click="ClearHistoryAsync" />
+                </RadzenStack>
+
+                <RadzenDataGrid Data="@_state.Events" TItem="UsbGuardEventItem" AllowPaging="true" PageSize="10" Density="Density.Compact"
+                                EmptyText="Chưa có sự kiện cắm hoặc rút USB nào được ghi nhận.">
+                    <Columns>
+                        <RadzenDataGridColumn Property="TimestampVn" Title="Thời gian" Width="145px" />
+                        <RadzenDataGridColumn Property="EventType" Title="Sự kiện" Width="175px">
+                            <Template Context="e">
+                                <RadzenBadge BadgeStyle="@SeverityBadge(e.Severity)" Text="@e.EventType" IsPill="true" />
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="DeviceName" Title="Thiết bị" Width="220px">
+                            <Template Context="e">
+                                <strong>@e.DeviceName</strong>
+                                <div class="soc-muted"><code>@e.VidPid</code></div>
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="Details" Title="Chi tiết" />
+                    </Columns>
+                </RadzenDataGrid>
+            </RadzenCard>
+        </RadzenTabsItem>
+    </Tabs>
+</RadzenTabs>
+
+@code {
+    private UsbHardwareGuardSettings _cfg = new();
+    private UsbHardwareGuardState _state = new();
+    private UsbGuardCheckResult _res = new();
+    private int _activeTab;
+    private bool _scanning;
+    private bool _capturing;
+
+    protected override async Task OnInitializedAsync()
+    {
+        UsbService.OnStateChanged += HandleServiceStateChanged;
+        Reload();
+        if (_state.TotalScansCount == 0)
+        {
+            await ScanNowAsync();
+        }
+    }
+
+    private void HandleServiceStateChanged()
+    {
+        _ = InvokeAsync(() =>
+        {
+            Reload();
+            StateHasChanged();
+        });
+    }
+
+    private void Reload()
+    {
+        _cfg = UsbService.GetSettings();
+        _state = UsbService.GetState();
+        _res = _state.LastResult ?? new UsbGuardCheckResult();
+    }
+
+    private async Task ScanNowAsync()
+    {
+        if (_scanning) return;
+        _scanning = true;
+        try
+        {
+            var r = await UsbService.RunScanAsync("Thủ công");
+            Reload();
+            NotificationService.Notify(
+                r.Status == "Critical" ? NotificationSeverity.Error : r.Status == "Warning" ? NotificationSeverity.Warning : NotificationSeverity.Success,
+                "Quét USB hoàn tất",
+                r.Summary);
+        }
+        finally
+        {
+            _scanning = false;
+        }
+    }
+
+    private async Task CaptureBaselineAsync()
+    {
+        _capturing = true;
+        try
+        {
+            var (ok, msg) = await UsbService.CaptureCurrentAsTrustedBaselineAsync();
+            Reload();
+            NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Warning, "Kho Phần cứng Tin cậy", msg);
+        }
+        finally
+        {
+            _capturing = false;
+        }
+    }
+
+    private void ToggleExamMode()
+    {
+        var next = !_cfg.StrictExamUsbAlertMode;
+        UsbService.SetStrictExamUsbMode(next);
+        Reload();
+        NotificationService.Notify(
+            next ? NotificationSeverity.Warning : NotificationSeverity.Info,
+            "Chế độ Bảo vệ Phòng thi",
+            next ? "Đã BẬT chế độ nghiêm ngặt: Cấm mọi USB lưu trữ, điện thoại & card mạng USB 4G!" : "Đã chuyển về chế độ giám sát tiêu chuẩn.");
+    }
+
+    private void SaveSettings()
+    {
+        UsbService.UpdateGeneralSettings(
+            _cfg.Enabled,
+            _cfg.PollIntervalSeconds,
+            _cfg.HideSystemHubsAndInternal,
+            _cfg.StrictExamUsbAlertMode,
+            _cfg.LinkWithProxyExamMode,
+            _cfg.NotifyTelegram,
+            _cfg.SyncAlertsToIncidents,
+            _cfg.AlertCooldownMinutes);
+        Reload();
+        NotificationService.Notify(NotificationSeverity.Success, "USB Guard", "Đã lưu cấu hình giám sát USB & Phần cứng.");
+    }
+
+    private void ApproveRawDevice(UsbDetectedDevice dev)
+    {
+        var (ok, msg) = UsbService.ApproveDevice(dev);
+        Reload();
+        NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Warning, "Kho Phần cứng Tin cậy", msg);
+    }
+
+    private void ApproveFindingItem(UsbFindingItem f)
+    {
+        var (ok, msg) = UsbService.ApproveFinding(f);
+        Reload();
+        NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Warning, "Kho Phần cứng Tin cậy", msg);
+    }
+
+    private void RemoveTrusted(string key)
+    {
+        UsbService.RemoveTrustedDevice(key);
+        Reload();
+    }
+
+    private void BanDeviceItem(string key, string vidPid, string name, string reason)
+    {
+        var (ok, msg) = UsbService.BanDevice(key, vidPid, name, reason);
+        Reload();
+        NotificationService.Notify(ok ? NotificationSeverity.Warning : NotificationSeverity.Error, "Danh sách Cấm USB", msg);
+    }
+
+    private void Unban(string key)
+    {
+        UsbService.UnbanDevice(key);
+        Reload();
+        NotificationService.Notify(NotificationSeverity.Info, "Gỡ cấm USB", "Đã gỡ thiết bị khỏi Danh sách Cấm.");
+    }
+
+    private async Task ClearHistoryAsync()
+    {
+        var ok = await DialogService.Confirm("Xóa toàn bộ nhật ký cắm / rút thiết bị USB?", "Xác nhận xóa nhật ký USB",
+            new ConfirmOptions { OkButtonText = "Xóa hết", CancelButtonText = "Hủy" });
+        if (ok != true) return;
+        UsbService.ClearEvents();
+        Reload();
+    }
+
+    private bool IsTrusted(string key)
+        => _cfg.TrustedDevices.Any(t => string.Equals(t.DeviceKey, key, StringComparison.OrdinalIgnoreCase));
+
+    private bool IsBanned(string key)
+        => _cfg.BannedDevices.Any(b => string.Equals(b.DeviceKey, key, StringComparison.OrdinalIgnoreCase));
+
+    private (BadgeStyle Style, string Label) GetDeviceBadge(UsbDetectedDevice d)
+    {
+        if (IsBanned(d.DeviceKey)) return (BadgeStyle.Danger, "Bị cấm");
+        var finding = _res.Findings.FirstOrDefault(f => string.Equals(f.DeviceKey, d.DeviceKey, StringComparison.OrdinalIgnoreCase));
+        if (finding != null)
+        {
+            return finding.Severity == "Critical"
+                ? (BadgeStyle.Danger, finding.AlertCode == "EXAM_USB_VIOLATION" ? "Vi phạm Thi" : "Nguy cơ cao")
+                : (BadgeStyle.Warning, "USB Lạ");
+        }
+        if (IsTrusted(d.DeviceKey)) return (BadgeStyle.Success, "Tin cậy");
+        return (BadgeStyle.Light, "Đang cắm");
+    }
+
+    private static string StatusColor(string? status) => status switch
+    {
+        "Critical" => "#f43f5e",
+        "Warning" => "#f59e0b",
+        _ => "#2dd4bf"
+    };
+
+    private static BadgeStyle SeverityBadge(string? sev) => sev switch
+    {
+        "Critical" => BadgeStyle.Danger,
+        "Warning" => BadgeStyle.Warning,
+        "OK" => BadgeStyle.Success,
+        _ => BadgeStyle.Info
+    };
+
+    private static string CategoryIcon(string? cat) => cat switch
+    {
+        "USB_STORAGE" => "save",
+        "MOBILE_MTP" => "smartphone",
+        "USB_NETWORK" => "settings_ethernet",
+        "USB_HID" => "keyboard",
+        "USB_AUDIO_VIDEO" => "videocam",
+        "USB_SERIAL_IOT" => "memory",
+        _ => "usb"
+    };
+
+    public void Dispose()
+    {
+        UsbService.OnStateChanged -= HandleServiceStateChanged;
+    }
+}

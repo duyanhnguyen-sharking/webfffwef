@@ -1,0 +1,1233 @@
+@page "/"
+@page "/Home"
+@page "/Home/Index"
+@implements IDisposable
+@inject IServiceScopeFactory ScopeFactory
+@inject MonitoringStateService StateService
+@inject NotificationService NotificationService
+@inject NavigationManager Nav
+
+<PageTitle>Tổng quan Hạ tầng — SchoolNetMonitor</PageTitle>
+
+@if (_snapshot == null)
+{
+    <RadzenStack AlignItems="AlignItems.Center" JustifyContent="JustifyContent.Center" style="min-height:320px;">
+        <RadzenProgressBarCircular ShowValue="false" Mode="ProgressBarMode.Indeterminate" />
+        <RadzenText TextStyle="TextStyle.Body2" class="soc-muted">Đang tải dữ liệu giám sát mạng thật...</RadzenText>
+    </RadzenStack>
+}
+else
+{
+    var onlinePct = _snapshot.TotalNodes > 0 ? Math.Round(100.0 * _snapshot.OnlineNodes / _snapshot.TotalNodes, 0) : 0;
+
+    <!-- COMPACT SUB-BAR: INTERFACE CONTEXT + MAINTENANCE PILL + SCAN TOGGLE -->
+    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween"
+                 Wrap="FlexWrap.Wrap" Gap="0.65rem" class="rz-mb-3">
+        <RadzenStack Gap="0.15rem">
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Wrap="FlexWrap.Wrap" Gap="0.6rem">
+                <RadzenText TextStyle="TextStyle.H5" TagName="TagName.H1" style="margin:0; font-weight:800; letter-spacing:-0.02em;">
+                    Tổng quan Hạ tầng Mạng Nhà trường
+                </RadzenText>
+                @if (_snapshot.ActiveMaintenanceCount > 0)
+                {
+                    <a href="/Maintenance" title="@_snapshot.ActiveMaintenanceSummary"
+                       style="display:inline-flex; align-items:center; gap:5px; padding:3px 10px; border-radius:999px; font-size:11.5px; font-weight:700; text-decoration:none; background:rgba(56,189,248,0.14); border:1px solid rgba(56,189,248,0.38); color:#38bdf8; max-width:340px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                        <RadzenIcon Icon="schedule" style="font-size:14px;" />
+                        <span>Bảo trì (@_snapshot.ActiveMaintenanceCount): @_snapshot.ActiveMaintenanceSummary</span>
+                    </a>
+                }
+            </RadzenStack>
+            <div class="soc-muted">
+                Card mạng <strong style="color:var(--soc-text);">@_snapshot.ActiveInterfaceName</strong> (<code>@_snapshot.LocalIpAddress</code>) •
+                Gateway <code>@_snapshot.GatewayIp</code> •
+                Cập nhật lúc <strong style="color:#2dd4bf;">@_snapshot.UpdatedAtVn</strong> (VN)
+            </div>
+        </RadzenStack>
+
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.45rem" Wrap="FlexWrap.Wrap">
+            <a href="/SecurityWatchdog" title="@($"Trạng thái ARP 2A/2B: {_snapshot.ArpGuardStatus}")"
+               style="@ShieldChipStyle(_snapshot.ArpGuardStatus, "rgba(20,184,166,0.11)", "rgba(45,212,191,0.28)", "#5eead4")">
+                <RadzenIcon Icon="verified_user" style="font-size:13px;" /><span>ARP: @_snapshot.ArpGuardStatus</span>
+            </a>
+            <a href="/UsbGuard" title="@($"Trạng thái USB Guard: {_snapshot.UsbGuardStatus}")"
+               style="@ShieldChipStyle(_snapshot.UsbGuardStatus, "rgba(56,189,248,0.11)", "rgba(56,189,248,0.28)", "#7dd3fc")">
+                <RadzenIcon Icon="usb" style="font-size:13px;" /><span>USB: @_snapshot.UsbGuardStatus</span>
+            </a>
+            <a href="/WifiRadar" title="@($"Trạng thái Radar Wi-Fi: {_snapshot.WifiRadarStatus}")"
+               style="@ShieldChipStyle(_snapshot.WifiRadarStatus, "rgba(139,92,246,0.13)", "rgba(167,139,250,0.30)", "#c4b5fd")">
+                <RadzenIcon Icon="wifi_tethering" style="font-size:13px;" /><span>Wi-Fi: @_snapshot.WifiRadarStatus</span>
+            </a>
+            <RadzenButton Text="@(_snapshot.AutoScanEnabled ? $"Tạm dừng ({_snapshot.ScanIntervalSeconds}s)" : "Bật quét nền")"
+                          Icon="@(_snapshot.AutoScanEnabled ? "pause" : "play_arrow")"
+                          ButtonStyle="ButtonStyle.Secondary"
+                          Size="ButtonSize.Small"
+                          Click="ToggleAutoScan" />
+            <RadzenButton Text="Quét toàn mạng"
+                          Icon="refresh"
+                          ButtonStyle="ButtonStyle.Info"
+                          Size="ButtonSize.Small"
+                          IsBusy="_isScanning"
+                          Click="RunScanNowAsync" />
+        </RadzenStack>
+    </RadzenStack>
+
+    <!-- ROW 1: 4 BENTO KPI TILES (MẪU 4 SIGNATURE) -->
+    <RadzenRow Gap="1rem" class="rz-mb-4">
+        <!-- TILE 1: ONLINE NODES (TEAL) -->
+        <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+            <div class="soc-bento-kpi soc-kpi-teal">
+                <div class="soc-kpi-title">Thiết bị Hoạt động</div>
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Gap="0.5rem">
+                    <div class="soc-kpi-num" style="color:#2dd4bf;">
+                        @_snapshot.OnlineNodes/@_snapshot.TotalNodes
+                        <span style="font-size:15px; font-weight:700; color:#5eead4;">Online</span>
+                    </div>
+                    <span class="soc-kpi-chip teal">@onlinePct% khả dụng</span>
+                </RadzenStack>
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" class="rz-mt-3">
+                    <span class="soc-muted">Cảnh báo: @_snapshot.WarningNodes • Mất: @_snapshot.OfflineNodes</span>
+                    @RenderMiniSparkline("#2dd4bf", isLatency: false)
+                </RadzenStack>
+            </div>
+        </RadzenColumn>
+
+        <!-- TILE 2: INCIDENTS (CORAL) -->
+        <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+            <div class="soc-bento-kpi soc-kpi-coral">
+                <div class="soc-kpi-title">Sự cố Cảnh báo</div>
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Gap="0.5rem">
+                    <div class="soc-kpi-num" style="color:@(_snapshot.ActiveAlertsCount > 0 ? "#fb923c" : "#2dd4bf");">
+                        @_snapshot.ActiveAlertsCount
+                        <span style="font-size:15px; font-weight:700;">Sự cố</span>
+                    </div>
+                    <span class="soc-kpi-chip @(_snapshot.ActiveAlertsCount > 0 ? "coral" : "teal")">
+                        @(_snapshot.ActiveAlertsCount > 0 ? "Cần theo dõi" : "An toàn")
+                    </span>
+                </RadzenStack>
+                <div class="soc-muted rz-mt-3" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                    @(_snapshot.RecentAlerts.FirstOrDefault(a => !a.IsResolved)?.Title ?? "Tự động gom lỗi dây chuyền (Root-Cause)")
+                </div>
+            </div>
+        </RadzenColumn>
+
+        <!-- TILE 3: AVG LATENCY (ELECTRIC VIOLET) -->
+        <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+            <div class="soc-bento-kpi soc-kpi-violet">
+                <div class="soc-kpi-title">Độ trễ Trung bình</div>
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Gap="0.5rem">
+                    <div class="soc-kpi-num" style="color:#c4b5fd;">
+                        @_snapshot.AverageLatencyMs
+                        <span style="font-size:15px; font-weight:700; color:#a78bfa;">ms</span>
+                    </div>
+                    <span class="soc-kpi-chip violet">@(_snapshot.AverageLatencyMs <= 80 ? "Ổn định (Tốt)" : "Độ trễ cao")</span>
+                </RadzenStack>
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" class="rz-mt-3">
+                    <span class="soc-muted">Chu kỳ quét: @_snapshot.LastCycleMs ms</span>
+                    @RenderMiniSparkline("#a78bfa", isLatency: true)
+                </RadzenStack>
+            </div>
+        </RadzenColumn>
+
+        <!-- TILE 4: REAL TRAFFIC (CYAN-TEAL) -->
+        <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+            <div class="soc-bento-kpi soc-kpi-cyan">
+                <div class="soc-kpi-title">Lưu lượng Trạm Giám sát (NIC)</div>
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Gap="0.5rem">
+                    <div class="soc-kpi-num" style="color:#38bdf8; font-size:25px;">
+                        ↓ @_snapshot.DownloadKBps
+                        <span style="font-size:14px; font-weight:700; color:#7dd3fc;">KB/s</span>
+                    </div>
+                    <span class="soc-kpi-chip teal">↑ @_snapshot.UploadKBps KB/s</span>
+                </RadzenStack>
+                <div class="soc-muted rz-mt-3">
+                    Kết nối TCP đang mở: <strong style="color:var(--soc-text);">@_snapshot.ActiveTcpConnections</strong> phiên
+                </div>
+            </div>
+        </RadzenColumn>
+    </RadzenRow>
+
+    <!-- ROW 2: CENTER BENTO — RADAR TOPOLOGY (8 COLS) + AI RISK DONUT & LIVE ALERTS (4 COLS) -->
+    <RadzenRow Gap="1rem" class="rz-mb-4">
+        <RadzenColumn Size="12" SizeLG="8">
+            <RadzenCard style="height:100%;">
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween"
+                             Wrap="FlexWrap.Wrap" Gap="0.75rem" class="rz-mb-3">
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.65rem" Wrap="FlexWrap.Wrap">
+                        <RadzenText TextStyle="TextStyle.Subtitle1" style="margin:0; font-weight:800;">
+                            Bản đồ Luồng &amp; Hạ tầng Mạng
+                        </RadzenText>
+                        <span class="soc-kpi-chip teal" style="font-size:11px; padding:2px 9px;">Bản đồ thời gian thực</span>
+                    </RadzenStack>
+
+                    <RadzenSelectBar @bind-Value="_vizMode" TValue="string" Size="ButtonSize.ExtraSmall">
+                        <Items>
+                            <RadzenSelectBarItem Text="Luồng kết nối" Value="@("flow")" />
+                            <RadzenSelectBarItem Text="Radar vòng tròn" Value="@("radar")" />
+                        </Items>
+                    </RadzenSelectBar>
+                </RadzenStack>
+
+                @if (_vizMode == "flow")
+                {
+                    <div class="soc-radar-box">
+                        <svg viewBox="0 0 960 400" style="width:100%; height:auto; display:block;">
+                            <defs>
+                                <pattern id="m4SubtleGrid" width="32" height="32" patternUnits="userSpaceOnUse">
+                                    <path d="M 32 0 L 0 0 0 32" fill="none" stroke="rgba(148,163,184,0.055)" stroke-width="1" />
+                                </pattern>
+                                <radialGradient id="m4FlowCoreGlow" cx="50%" cy="50%" r="50%">
+                                    <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.18" />
+                                    <stop offset="65%" stop-color="#0ea5e9" stop-opacity="0.05" />
+                                    <stop offset="100%" stop-color="#08101e" stop-opacity="0" />
+                                </radialGradient>
+                                <radialGradient id="m1LanBubbleGlow" cx="50%" cy="50%" r="50%">
+                                    <stop offset="0%" stop-color="#14b8a6" stop-opacity="0.10" />
+                                    <stop offset="100%" stop-color="#0d9488" stop-opacity="0.03" />
+                                </radialGradient>
+                                <filter id="m4ArcGlow" x="-40%" y="-40%" width="180%" height="180%">
+                                    <feGaussianBlur stdDeviation="4" result="blur" />
+                                    <feMerge>
+                                        <feMergeNode in="blur" />
+                                        <feMergeNode in="SourceGraphic" />
+                                    </feMerge>
+                                </filter>
+                                <marker id="arrTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981" />
+                                </marker>
+                                <marker id="arrRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#ef4444" />
+                                </marker>
+                                <marker id="arrAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b" />
+                                </marker>
+                                <marker id="arrIndigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#6366f1" />
+                                </marker>
+                            </defs>
+                            <rect x="0" y="0" width="960" height="400" fill="url(#m4SubtleGrid)" />
+                            @RenderFlowTopologySvgMarkup(_snapshot)
+                        </svg>
+                    </div>
+                }
+                else
+                {
+                    <div class="soc-radar-box">
+                        <svg viewBox="0 0 960 400" style="width:100%; height:auto; display:block;">
+                            <defs>
+                                <radialGradient id="bentoRadarGlow" cx="50%" cy="50%" r="50%">
+                                    <stop offset="0%" stop-color="#8b5cf6" stop-opacity="0.22" />
+                                    <stop offset="50%" stop-color="#14b8a6" stop-opacity="0.08" />
+                                    <stop offset="100%" stop-color="#070a17" stop-opacity="0" />
+                                </radialGradient>
+                                <filter id="bentoNodeGlow" x="-40%" y="-40%" width="180%" height="180%">
+                                    <feGaussianBlur stdDeviation="3.5" result="blur" />
+                                    <feMerge>
+                                        <feMergeNode in="blur" />
+                                        <feMergeNode in="SourceGraphic" />
+                                    </feMerge>
+                                </filter>
+                            </defs>
+                            <circle cx="480" cy="200" r="195" fill="url(#bentoRadarGlow)" />
+                            <ellipse cx="480" cy="200" rx="115" ry="66" fill="none" stroke="rgba(139,92,246,0.22)" stroke-dasharray="3 6" />
+                            <ellipse cx="480" cy="200" rx="215" ry="120" fill="none" stroke="rgba(20,184,166,0.22)" stroke-dasharray="4 6" />
+                            <ellipse cx="480" cy="200" rx="315" ry="168" fill="none" stroke="rgba(148,163,184,0.12)" stroke-dasharray="2 8" />
+                            <line x1="480" y1="200" x2="480" y2="20" stroke="#2dd4bf" stroke-opacity="0.34" stroke-width="2" class="soc-radar-sweep" />
+                            @RenderRadarSvgMarkup(_snapshot)
+                        </svg>
+                    </div>
+                }
+
+                <!-- COMPACT ZONE PILL BAR EMBEDDED UNDER TOPOLOGY MAP (REPLACES GIANT ROW-4 ZONE BOXES) -->
+                @if (_snapshot.Zones.Count > 0)
+                {
+                    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:10px; padding-top:10px; border-top:1px solid rgba(148,163,184,0.10);">
+                        <span class="soc-muted" style="font-size:11px; font-weight:700; margin-right:2px;">Phân vùng mạng:</span>
+                        @foreach (var z in _snapshot.Zones)
+                        {
+                            var activeZone = string.Equals(_selectedZone, z.Code, StringComparison.OrdinalIgnoreCase);
+                            var hasOff = z.OfflineCount > 0;
+                            var dotColor = hasOff ? "#fb7185" : "#2dd4bf";
+                            var zoneTip = $"{z.Name} ({z.SubnetCidr}) — Tổng {z.TotalCount}, Online {z.OnlineCount}, Offline {z.OfflineCount}. Bấm để lọc bảng thiết bị.";
+                            <button type="button"
+                                    title="@zoneTip"
+                                    @onclick="@(() => ToggleZoneFilter(z.Code))"
+                                    style="display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:8px; font-size:11.5px; cursor:pointer; transition:all 0.15s; border:1px solid @(activeZone ? "#2dd4bf" : "rgba(148,163,184,0.18)"); background:@(activeZone ? "rgba(20,184,166,0.18)" : "rgba(15,23,42,0.55)"); color:var(--soc-text);">
+                                <span style="width:7px; height:7px; border-radius:50%; background:@dotColor; box-shadow:0 0 6px @dotColor;"></span>
+                                <strong style="color:@(activeZone ? "#5eead4" : "#e2e8f0");">@z.Code</strong>
+                                <span class="soc-muted" style="font-size:11px;">@z.Name:</span>
+                                <strong style="color:#2dd4bf;">@z.OnlineCount/@z.TotalCount</strong>
+                            </button>
+                        }
+                    </div>
+                }
+            </RadzenCard>
+        </RadzenColumn>
+
+        <!-- RIGHT 4 COLS: AI RISK DONUT + REAL-TIME ALERT FEED -->
+        <RadzenColumn Size="12" SizeLG="4">
+            <RadzenStack Gap="1rem" style="height:100%;">
+                <RadzenCard>
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" class="rz-mb-3">
+                        <RadzenText TextStyle="TextStyle.Subtitle1" style="margin:0; font-weight:800;">
+                            Chỉ số Rủi ro AI SOC
+                        </RadzenText>
+                    </RadzenStack>
+
+                    <div class="soc-donut-layout">
+                        @RenderAiRiskDonut(_snapshot.RiskScore, _snapshot.RiskLevel)
+
+                        <div class="soc-status-stack">
+                            <div class="soc-mini-pill @(_snapshot.OfflineNodes > 0 ? "coral" : "teal")">
+                                <span>Trạng thái Mạng</span>
+                                <strong>@(_snapshot.OfflineNodes > 0 ? $"{_snapshot.OfflineNodes} mất" : "An toàn")</strong>
+                            </div>
+                            <div class="soc-mini-pill @(_snapshot.SecurityRiskBonus > 0 ? "coral" : "teal")">
+                                <span>Khiên Bảo mật (3 lớp)</span>
+                                <strong>@(_snapshot.SecurityRiskBonus > 0 ? $"+{_snapshot.SecurityRiskBonus} điểm" : "An toàn")</strong>
+                            </div>
+                            <div class="soc-mini-pill violet">
+                                <span>CPU / RAM Tiến trình</span>
+                                <strong>@_snapshot.ProcessCpuPercent% • @_snapshot.ProcessMemoryMb MB</strong>
+                            </div>
+                        </div>
+                    </div>
+                </RadzenCard>
+
+                <RadzenCard style="flex:1; display:flex; flex-direction:column;">
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Wrap="FlexWrap.Wrap" Gap="0.4rem" class="rz-mb-2">
+                        <div style="display:inline-flex; gap:4px; background:rgba(15,23,42,0.65); padding:3px; border-radius:8px; border:1px solid rgba(148,163,184,0.15);">
+                            <button type="button" @onclick="@(() => _rightFeedTab = "alerts")"
+                                    style="padding:3px 9px; border-radius:6px; border:none; font-size:11.5px; font-weight:700; cursor:pointer; background:@(_rightFeedTab == "alerts" ? "rgba(20,184,166,0.22)" : "transparent"); color:@(_rightFeedTab == "alerts" ? "#5eead4" : "#94a3b8");">
+                                Cảnh báo (@_snapshot.ActiveAlertsCount mở)
+                            </button>
+                            <button type="button" @onclick="@(() => _rightFeedTab = "logs")"
+                                    style="padding:3px 9px; border-radius:6px; border:none; font-size:11.5px; font-weight:700; cursor:pointer; background:@(_rightFeedTab == "logs" ? "rgba(139,92,246,0.24)" : "transparent"); color:@(_rightFeedTab == "logs" ? "#c4b5fd" : "#94a3b8");">
+                                Nhật ký Live (@_snapshot.LiveEventLogs.Count)
+                            </button>
+                        </div>
+                        <a href="/Incidents" style="font-size:11.5px; color:#2dd4bf; font-weight:600; text-decoration:none;">Xem tất cả →</a>
+                    </RadzenStack>
+
+                    @if (_rightFeedTab == "alerts")
+                    {
+                        var sortedAlerts = _snapshot.RecentAlerts
+                            .OrderBy(a => a.IsResolved)
+                            .Take(5)
+                            .ToList();
+                        <div style="flex:1; max-height:245px; overflow-y:auto;">
+                            @if (sortedAlerts.Count == 0)
+                            {
+                                <div class="soc-feed-row">
+                                    <span>Chưa ghi nhận cảnh báo bất thường nào.</span>
+                                    <span class="soc-kpi-chip teal">An toàn</span>
+                                </div>
+                            }
+                            else
+                            {
+                                @foreach (var a in sortedAlerts)
+                                {
+                                    var chipCls = !a.IsResolved
+                                        ? (a.Severity == "Critical" ? "danger" : "coral")
+                                        : "teal";
+                                    var chipTxt = !a.IsResolved ? a.Severity : "Đã xử lý";
+                                    <div class="soc-feed-row" style="align-items:flex-start;">
+                                        <div style="min-width:0; flex:1;">
+                                            <div style="font-weight:700; font-size:12.5px; color:var(--soc-text-strong); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="@a.Title">
+                                                @a.Title
+                                                @if (a.OccurrenceCount > 1)
+                                                {
+                                                    <span style="font-size:10.5px; color:#fbbf24; margin-left:4px;">(×@a.OccurrenceCount)</span>
+                                                }
+                                            </div>
+                                            <div class="soc-muted" style="font-size:11px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;" title="@a.RootCauseHint">
+                                                [@(a.OccurrenceCount > 1 ? a.LastSeenAtVn : a.CreatedAtVn)] @a.RootCauseHint
+                                            </div>
+                                        </div>
+                                        <span class="soc-kpi-chip @chipCls" style="flex-shrink:0;">@chipTxt</span>
+                                    </div>
+                                }
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div style="flex:1; max-height:245px; overflow-y:auto; font-family:'JetBrains Mono', Consolas, monospace; font-size:11px; color:#94a3b8; line-height:1.55;">
+                            @if (_snapshot.LiveEventLogs.Count == 0)
+                            {
+                                <div>Chưa có sự kiện mới.</div>
+                            }
+                            else
+                            {
+                                @foreach (var line in _snapshot.LiveEventLogs.Take(12))
+                                {
+                                    var color = line.Contains("[DOWN]") ? "#fb7185" : line.Contains("[WARN]") ? "#fb923c" : "#5eead4";
+                                    <div style="padding:3px 0; border-bottom:1px solid rgba(148,163,184,0.08); color:@color;">@line</div>
+                                }
+                            }
+                        </div>
+                    }
+                </RadzenCard>
+            </RadzenStack>
+        </RadzenColumn>
+    </RadzenRow>
+
+    <!-- ROW 3 (FINAL COMPACT ROW): CLEAR LATENCY CHART (5 COLS) + SPACIOUS DEVICE TABLE WITH ZONE FILTER (7 COLS) -->
+    <RadzenRow Gap="1rem">
+        <RadzenColumn Size="12" SizeLG="5">
+            <RadzenCard style="height:100%;">
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Wrap="FlexWrap.Wrap" Gap="0.45rem" class="rz-mb-2">
+                    <RadzenText TextStyle="TextStyle.Subtitle1" style="margin:0; font-weight:800;">
+                        Độ trễ Mạng Thực tế (ms)
+                    </RadzenText>
+
+                    <div style="display:inline-flex; gap:3px; background:rgba(15,23,42,0.65); padding:2px; border-radius:7px; border:1px solid rgba(148,163,184,0.16);">
+                        <button type="button" @onclick="@(() => SetChartScope("all"))"
+                                style="padding:2px 8px; border-radius:5px; border:none; font-size:11px; font-weight:700; cursor:pointer; background:@(_chartScope == "all" ? "rgba(20,184,166,0.22)" : "transparent"); color:@(_chartScope == "all" ? "#5eead4" : "#94a3b8");">
+                            Tất cả
+                        </button>
+                        <button type="button" @onclick="@(() => SetChartScope("wan"))"
+                                style="padding:2px 8px; border-radius:5px; border:none; font-size:11px; font-weight:700; cursor:pointer; background:@(_chartScope == "wan" ? "rgba(56,189,248,0.22)" : "transparent"); color:@(_chartScope == "wan" ? "#7dd3fc" : "#94a3b8");">
+                            Internet / DNS
+                        </button>
+                        <button type="button" @onclick="@(() => SetChartScope("lan"))"
+                                style="padding:2px 8px; border-radius:5px; border:none; font-size:11px; font-weight:700; cursor:pointer; background:@(_chartScope == "lan" ? "rgba(139,92,246,0.24)" : "transparent"); color:@(_chartScope == "lan" ? "#c4b5fd" : "#94a3b8");">
+                            Nội mạng LAN
+                        </button>
+                    </div>
+                </RadzenStack>
+
+                @if (_latencySeries.Count == 0)
+                {
+                    <div class="soc-muted" style="padding:2rem 0;">Đang thu thập mẫu đo độ trễ đầu tiên...</div>
+                }
+                else
+                {
+                    <div style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:10px;">
+                        @for (var idx = 0; idx < _latencySeries.Count; idx++)
+                        {
+                            var s = _latencySeries[idx];
+                            if (!MatchesChartScope(s.Name)) continue;
+                            var color = ChartPalette[idx % ChartPalette.Length];
+                            var isHidden = _hiddenSeries.Contains(s.Name);
+                            var lastVal = s.Points.Count > 0 ? $"{s.Points[^1].Value:0.#}ms" : "-";
+                            <button type="button"
+                                    title="@($"{s.Name}: hiện tại {lastVal} (bấm để ẩn/hiện đường này)")"
+                                    @onclick="@(() => ToggleSeriesVisibility(s.Name))"
+                                    style="display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:999px; font-size:11px; font-weight:600; cursor:pointer; border:1px solid @(isHidden ? "rgba(148,163,184,0.20)" : color); background:@(isHidden ? "transparent" : "rgba(15,23,42,0.65)"); color:@(isHidden ? "#64748b" : "var(--soc-text)"); opacity:@(isHidden ? "0.55" : "1");">
+                                <span style="width:7px; height:7px; border-radius:50%; background:@(isHidden ? "#475569" : color);"></span>
+                                <span>@ShortSeriesLabel(s.Name)</span>
+                                <code style="font-size:10.5px; font-weight:700; color:@(isHidden ? "#64748b" : color);">@lastVal</code>
+                            </button>
+                        }
+                    </div>
+
+                    <div class="soc-m4-chart-wrap soc-m4-chart soc-wave-stage">
+                        <svg width="0" height="0" style="position:absolute; pointer-events:none;" aria-hidden="true">
+                            <defs>
+                                <linearGradient id="m4WaveGrad0" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%" stop-color="#14b8a6" stop-opacity="0.36" />
+                                    <stop offset="55%" stop-color="#14b8a6" stop-opacity="0.09" />
+                                    <stop offset="100%" stop-color="#14b8a6" stop-opacity="0.00" />
+                                </linearGradient>
+                                <linearGradient id="m4WaveGrad1" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%" stop-color="#8b5cf6" stop-opacity="0.36" />
+                                    <stop offset="55%" stop-color="#8b5cf6" stop-opacity="0.09" />
+                                    <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0.00" />
+                                </linearGradient>
+                                <linearGradient id="m4WaveGrad2" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%" stop-color="#f97316" stop-opacity="0.32" />
+                                    <stop offset="55%" stop-color="#f97316" stop-opacity="0.08" />
+                                    <stop offset="100%" stop-color="#f97316" stop-opacity="0.00" />
+                                </linearGradient>
+                                <linearGradient id="m4WaveGrad3" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.34" />
+                                    <stop offset="55%" stop-color="#06b6d4" stop-opacity="0.08" />
+                                    <stop offset="100%" stop-color="#06b6d4" stop-opacity="0.00" />
+                                </linearGradient>
+                                <linearGradient id="m4WaveGrad4" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%" stop-color="#ec4899" stop-opacity="0.30" />
+                                    <stop offset="55%" stop-color="#ec4899" stop-opacity="0.07" />
+                                    <stop offset="100%" stop-color="#ec4899" stop-opacity="0.00" />
+                                </linearGradient>
+                                <linearGradient id="m4WaveGrad5" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%" stop-color="#22c55e" stop-opacity="0.30" />
+                                    <stop offset="55%" stop-color="#22c55e" stop-opacity="0.07" />
+                                    <stop offset="100%" stop-color="#22c55e" stop-opacity="0.00" />
+                                </linearGradient>
+                                <linearGradient id="m4WaveGrad6" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%" stop-color="#eab308" stop-opacity="0.30" />
+                                    <stop offset="55%" stop-color="#eab308" stop-opacity="0.07" />
+                                    <stop offset="100%" stop-color="#eab308" stop-opacity="0.00" />
+                                </linearGradient>
+                                <linearGradient id="m4WaveGrad7" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.32" />
+                                    <stop offset="55%" stop-color="#38bdf8" stop-opacity="0.08" />
+                                    <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.00" />
+                                </linearGradient>
+                            </defs>
+                        </svg>
+
+                        <div class="soc-m4-callout">
+                            <span class="soc-m4-callout-dot"></span>
+                            <span>TB @_snapshot.AverageLatencyMs ms</span>
+                            <span style="color:#94a3b8; font-weight:500;">(@(_chartLabels.LastOrDefault() ?? _snapshot.UpdatedAtVn))</span>
+                        </div>
+
+                        <RadzenChart style="height:260px;">
+                            @for (var idx = 0; idx < _latencySeries.Count; idx++)
+                            {
+                                var s = _latencySeries[idx];
+                                var stroke = ChartPalette[idx % ChartPalette.Length];
+                                var waveFill = $"url(#m4WaveGrad{idx % 8})";
+                                var showWave = MatchesChartScope(s.Name) && !_hiddenSeries.Contains(s.Name);
+                                <RadzenAreaSeries @key="s.Name" Data="@s.Points" CategoryProperty="Label" ValueProperty="Value" Title="@s.Name"
+                                                  Smooth="true" Stroke="@stroke" Fill="@waveFill" StrokeWidth="2.8"
+                                                  Visible="@showWave">
+                                    <RadzenMarkers MarkerType="MarkerType.None" />
+                                </RadzenAreaSeries>
+                            }
+                            <RadzenCategoryAxis Padding="12" Formatter="@FormatChartTimeAxis" />
+                            <RadzenValueAxis Min="0" FormatString="{0:0.#} ms">
+                                <RadzenGridLines Visible="true" />
+                            </RadzenValueAxis>
+                            <RadzenChartTooltipOptions Shared="true" />
+                            <RadzenLegend Visible="false" />
+                        </RadzenChart>
+                    </div>
+                }
+            </RadzenCard>
+        </RadzenColumn>
+
+        <RadzenColumn Size="12" SizeLG="7">
+            <RadzenCard style="height:100%;">
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Wrap="FlexWrap.Wrap" Gap="0.5rem" class="rz-mb-2">
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Wrap="FlexWrap.Wrap" Gap="0.35rem">
+                        <RadzenText TextStyle="TextStyle.Subtitle1" style="margin:0 6px 0 0; font-weight:800;">
+                            Danh sách Thiết bị
+                        </RadzenText>
+                        <button type="button" @onclick="@(() => _selectedZone = string.Empty)"
+                                style="padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; cursor:pointer; border:1px solid @(string.IsNullOrEmpty(_selectedZone) ? "#2dd4bf" : "rgba(148,163,184,0.22)"); background:@(string.IsNullOrEmpty(_selectedZone) ? "rgba(20,184,166,0.18)" : "transparent"); color:@(string.IsNullOrEmpty(_selectedZone) ? "#5eead4" : "#94a3b8");">
+                            Tất cả (@_snapshot.Nodes.Count)
+                        </button>
+                        @foreach (var z in _snapshot.Zones)
+                        {
+                            var active = string.Equals(_selectedZone, z.Code, StringComparison.OrdinalIgnoreCase);
+                            <button type="button" title="@($"{z.Name} ({z.SubnetCidr})")" @onclick="@(() => ToggleZoneFilter(z.Code))"
+                                    style="padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; cursor:pointer; border:1px solid @(active ? "#a78bfa" : "rgba(148,163,184,0.20)"); background:@(active ? "rgba(139,92,246,0.22)" : "transparent"); color:@(active ? "#ddd6fe" : "#94a3b8");">
+                                @z.Code (@z.OnlineCount/@z.TotalCount)
+                            </button>
+                        }
+                    </RadzenStack>
+
+                    <RadzenButton Text="Quản lý & Dò LAN" Icon="add" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Primary"
+                                  Click="@(() => Nav.NavigateTo("/Nodes"))" />
+                </RadzenStack>
+
+                <RadzenDataGrid Data="@FilteredNodes" TItem="NodeSummaryDto" AllowSorting="true"
+                                AllowPaging="true" PageSize="8" Density="Density.Compact">
+                    <Columns>
+                        <RadzenDataGridColumn Property="Name" Title="Thiết bị">
+                            <Template Context="n">
+                                <a href="/Nodes/Details/@n.Id" style="color:#2dd4bf; font-weight:700; text-decoration:none;">@n.Name</a>
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="ZoneCode" Title="Vùng" Width="68px">
+                            <Template Context="n">
+                                <span style="font-size:11px; font-weight:700; color:#c4b5fd;">@n.ZoneCode</span>
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="EndpointDisplay" Title="Địa chỉ IP / Giao thức" Width="162px">
+                            <Template Context="n"><code style="font-size:11.5px;">@n.EndpointDisplay</code></Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="LastLatencyMs" Title="Độ trễ" Width="96px" Filterable="false">
+                            <Template Context="n">
+                                <strong style="color:@(n.LastLatencyMs > 100 ? "#fb923c" : "#e2e8f0");">
+                                    @(n.LastLatencyMs.HasValue ? $"{n.LastLatencyMs:0.#} ms" : "—")
+                                </strong>
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="StatusLabel" Title="Trạng thái" Width="126px" Filterable="false">
+                            <Template Context="n">
+                                <RadzenBadge BadgeStyle="@NodeBadgeStyle(n.Status)" Text="@n.StatusLabel" IsPill="true" />
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Title="Chi tiết" Width="64px" Sortable="false" Filterable="false">
+                            <Template Context="n">
+                                <a href="/Nodes/Details/@n.Id" style="color:#a78bfa; font-size:12px; font-weight:700; text-decoration:none;">Xem</a>
+                            </Template>
+                        </RadzenDataGridColumn>
+                    </Columns>
+                </RadzenDataGrid>
+            </RadzenCard>
+        </RadzenColumn>
+    </RadzenRow>
+}
+
+@code {
+    private sealed record LatencyPoint(string Label, double Value);
+    private sealed record LatencySeriesVm(string Name, List<LatencyPoint> Points);
+
+    private static readonly string[] ChartPalette =
+    {
+        "#14b8a6", "#8b5cf6", "#f97316", "#06b6d4", "#ec4899", "#22c55e", "#eab308", "#38bdf8"
+    };
+
+    private DashboardSnapshotDto? _snapshot;
+    private List<LatencySeriesVm> _latencySeries = new();
+    private List<string> _chartLabels = new();
+    private readonly HashSet<string> _hiddenSeries = new(StringComparer.OrdinalIgnoreCase);
+    private string _vizMode = "flow";
+    private string _rightFeedTab = "alerts";
+    private string _chartScope = "all";
+    private string _selectedZone = string.Empty;
+    private bool _isScanning;
+
+    private List<NodeSummaryDto> FilteredNodes => _snapshot?.Nodes == null
+        ? new List<NodeSummaryDto>()
+        : string.IsNullOrWhiteSpace(_selectedZone)
+            ? _snapshot.Nodes
+            : _snapshot.Nodes.Where(n => string.Equals(n.ZoneCode, _selectedZone, StringComparison.OrdinalIgnoreCase)).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        StateService.OnSnapshotUpdated += HandleLiveSnapshot;
+        await LoadSnapshotAsync();
+    }
+
+    private async Task LoadSnapshotAsync()
+    {
+        using var scope = ScopeFactory.CreateScope();
+        var cycle = scope.ServiceProvider.GetRequiredService<MonitoringCycleService>();
+        var snap = await cycle.BuildSnapshotAsync();
+        ApplySnapshot(snap);
+    }
+
+    private void ApplySnapshot(DashboardSnapshotDto snap)
+    {
+        _snapshot = snap;
+        _latencySeries = new List<LatencySeriesVm>();
+        _chartLabels = snap.LatencyChart?.Labels?.ToList() ?? new List<string>();
+
+        if (snap.LatencyChart?.Labels != null && snap.LatencyChart.Series != null)
+        {
+            foreach (var s in snap.LatencyChart.Series)
+            {
+                var pts = new List<LatencyPoint>();
+                var count = Math.Min(snap.LatencyChart.Labels.Count, s.Values.Count);
+                for (var i = 0; i < count; i++)
+                {
+                    if (s.Values[i].HasValue)
+                    {
+                        pts.Add(new LatencyPoint(snap.LatencyChart.Labels[i], s.Values[i]!.Value));
+                    }
+                }
+                if (pts.Count > 0)
+                {
+                    _latencySeries.Add(new LatencySeriesVm(s.NodeName, pts));
+                }
+            }
+        }
+    }
+
+    private void HandleLiveSnapshot(DashboardSnapshotDto snap)
+    {
+        _ = InvokeAsync(() =>
+        {
+            ApplySnapshot(snap);
+            StateHasChanged();
+        });
+    }
+
+    private async Task RunScanNowAsync()
+    {
+        if (_isScanning) return;
+        _isScanning = true;
+        try
+        {
+            using var scope = ScopeFactory.CreateScope();
+            var cycle = scope.ServiceProvider.GetRequiredService<MonitoringCycleService>();
+            var checkedCount = await cycle.ExecuteCycleAsync();
+            var snap = await cycle.BuildSnapshotAsync();
+            ApplySnapshot(snap);
+            NotificationService.Notify(NotificationSeverity.Success, "Quét mạng hoàn tất", $"Đã kiểm tra xong {checkedCount} thiết bị thật.");
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(NotificationSeverity.Error, "Lỗi quét mạng", ex.Message);
+        }
+        finally
+        {
+            _isScanning = false;
+        }
+    }
+
+    private void ToggleAutoScan()
+    {
+        StateService.AutoScanEnabled = !StateService.AutoScanEnabled;
+        if (_snapshot != null)
+        {
+            _snapshot.AutoScanEnabled = StateService.AutoScanEnabled;
+        }
+        NotificationService.Notify(
+            NotificationSeverity.Info,
+            "Chế độ quét tự động",
+            StateService.AutoScanEnabled ? "Đã BẬT tự động quét nền." : "Đã TẠM DỪNG tự động quét nền.");
+    }
+
+    private void ToggleSeriesVisibility(string seriesName)
+    {
+        if (!_hiddenSeries.Add(seriesName))
+        {
+            _hiddenSeries.Remove(seriesName);
+        }
+    }
+
+    private void ShowAllSeries() => _hiddenSeries.Clear();
+
+    private void ToggleZoneFilter(string zoneCode)
+    {
+        _selectedZone = string.Equals(_selectedZone, zoneCode, StringComparison.OrdinalIgnoreCase)
+            ? string.Empty
+            : zoneCode;
+    }
+
+    private void SetChartScope(string scope)
+    {
+        _chartScope = scope;
+        _hiddenSeries.Clear();
+    }
+
+    private static bool IsWanOrDnsSeries(string name)
+        => name.Contains("Internet", StringComparison.OrdinalIgnoreCase)
+           || name.Contains("DNS", StringComparison.OrdinalIgnoreCase)
+           || name.Contains("8.8.8.8", StringComparison.OrdinalIgnoreCase)
+           || name.Contains("1.1.1.1", StringComparison.OrdinalIgnoreCase);
+
+    private bool MatchesChartScope(string seriesName) => _chartScope switch
+    {
+        "wan" => IsWanOrDnsSeries(seriesName),
+        "lan" => !IsWanOrDnsSeries(seriesName),
+        _ => true
+    };
+
+    private static string ShortSeriesLabel(string fullName)
+    {
+        var s = fullName
+            .Replace("Kết nối Internet (", "", StringComparison.OrdinalIgnoreCase)
+            .Replace("Máy chủ Giám sát (", "Monitor ", StringComparison.OrdinalIgnoreCase)
+            .TrimEnd(')');
+        return s.Length > 24 ? s[..22] + "…" : s;
+    }
+
+    private string FormatChartTimeAxis(object value)
+    {
+        var raw = value?.ToString() ?? string.Empty;
+        if (string.IsNullOrEmpty(raw) || _chartLabels.Count <= 5)
+        {
+            return raw;
+        }
+
+        var idx = _chartLabels.IndexOf(raw);
+        if (idx < 0)
+        {
+            return raw;
+        }
+
+        var step = Math.Max(2, (int)Math.Ceiling(_chartLabels.Count / 5.0));
+        if (idx == 0 || idx == _chartLabels.Count - 1 || (idx % step == 0 && _chartLabels.Count - 1 - idx >= step / 2))
+        {
+            return raw;
+        }
+
+        return string.Empty;
+    }
+
+    private static BadgeStyle NodeBadgeStyle(string status) => status switch
+    {
+        "Online" => BadgeStyle.Success,
+        "Warning" => BadgeStyle.Warning,
+        "Offline" => BadgeStyle.Danger,
+        "Maintenance" => BadgeStyle.Info,
+        _ => BadgeStyle.Light
+    };
+
+    private static string StatusStroke(string status) => status switch
+    {
+        "Online" => "#14b8a6",
+        "Warning" => "#f97316",
+        "Offline" => "#f43f5e",
+        "Maintenance" => "#8b5cf6",
+        _ => "#64748b"
+    };
+
+    private static string RiskColor(int score) => score >= 75 ? "#f43f5e" : score >= 45 ? "#f97316" : score >= 20 ? "#2dd4bf" : "#14b8a6";
+
+    private MarkupString RenderMiniSparkline(string stroke, bool isLatency)
+    {
+        var values = new List<double>();
+        if (isLatency && _latencySeries.Count > 0)
+        {
+            var maxCount = _latencySeries.Max(s => s.Points.Count);
+            for (var i = Math.Max(0, maxCount - 10); i < maxCount; i++)
+            {
+                var sample = _latencySeries.Where(s => i < s.Points.Count).Select(s => s.Points[i].Value).ToList();
+                if (sample.Count > 0) values.Add(sample.Average());
+            }
+        }
+
+        if (values.Count < 2)
+        {
+            values = isLatency
+                ? new List<double> { 12, 16, 14, 21, 15, 19, 17 }
+                : new List<double> { 85, 88, 92, 90, 96, 95, 100 };
+        }
+
+        var min = values.Min();
+        var max = values.Max();
+        var range = Math.Max(1.0, max - min);
+        var pts = new System.Text.StringBuilder();
+        for (var i = 0; i < values.Count; i++)
+        {
+            var x = 2.0 + (76.0 * i / (values.Count - 1));
+            var y = 22.0 - (18.0 * (values[i] - min) / range);
+            pts.AppendFormat(CultureInfo.InvariantCulture, "{0:F1},{1:F1} ", x, y);
+        }
+
+        var svg = $"<svg width=\"80\" height=\"26\" viewBox=\"0 0 80 26\" style=\"flex-shrink:0;\"><polyline fill=\"none\" stroke=\"{stroke}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" points=\"{pts}\" /></svg>";
+        return new MarkupString(svg);
+    }
+
+    private static MarkupString RenderAiRiskDonut(int score, string level)
+    {
+        var clamped = Math.Clamp(score, 0, 100);
+        const double r = 46.0;
+        var circ = 2.0 * Math.PI * r;
+        var dashOffset = circ * (1.0 - clamped / 100.0);
+        var color = RiskColor(clamped);
+        var safeLevel = System.Net.WebUtility.HtmlEncode(level);
+
+        var svg = string.Format(
+            CultureInfo.InvariantCulture,
+            "<svg width=\"104\" height=\"104\" viewBox=\"0 0 118 118\" style=\"flex-shrink:0;\">" +
+            "<circle cx=\"59\" cy=\"59\" r=\"{0:F1}\" fill=\"none\" stroke=\"rgba(148,163,184,0.16)\" stroke-width=\"10\" />" +
+            "<circle cx=\"59\" cy=\"59\" r=\"{0:F1}\" fill=\"none\" stroke=\"{1}\" stroke-width=\"10\" stroke-linecap=\"round\" " +
+            "stroke-dasharray=\"{2:F2}\" stroke-dashoffset=\"{3:F2}\" transform=\"rotate(-90 59 59)\" />" +
+            "<text x=\"59\" y=\"56\" text-anchor=\"middle\" class=\"soc-svg-title\" font-size=\"22\" font-weight=\"800\">{4}<tspan fill=\"#94a3b8\" font-size=\"12\" font-weight=\"600\">/100</tspan></text>" +
+            "<text x=\"59\" y=\"74\" text-anchor=\"middle\" fill=\"{1}\" font-size=\"10.5\" font-weight=\"700\">{5}</text>" +
+            "</svg>",
+            r, color, circ, dashOffset, clamped, safeLevel);
+
+        return new MarkupString(svg);
+    }
+
+    private static MarkupString RenderFlowTopologySvgMarkup(DashboardSnapshotDto data)
+    {
+        var nodes = data.Nodes ?? new List<NodeSummaryDto>();
+        if (nodes.Count == 0)
+        {
+            return new MarkupString("<text x=\"480\" y=\"215\" text-anchor=\"middle\" fill=\"#94a3b8\" font-size=\"14\">Chưa có thiết bị giám sát.</text>");
+        }
+
+        var gw = nodes.FirstOrDefault(n => n.NodeType == "Gateway" && n.Status != "Disabled")
+                 ?? nodes.FirstOrDefault(n => n.NodeType == "Gateway")
+                 ?? nodes[0];
+        var others = nodes.Where(n => n.Id != gw.Id && n.Status != "Disabled").ToList();
+
+        // Partition: Left LAN bubble (Workstations, Servers, local devices) -> Center Router Gateway -> Right DNS / Internet / Proxy
+        var extNodes = others
+            .Where(n => n.NodeType != "Gateway"
+                        && (n.NodeType is "Proxy" or "Website" or "Dns"
+                            || n.ZoneCode is "WAN" or "INET"
+                            || n.Name.Contains("DNS", StringComparison.OrdinalIgnoreCase)
+                            || n.Name.Contains("Internet", StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+        var lanNodes = others.Where(n => !extNodes.Contains(n)).ToList();
+
+        // Balance fallback if all nodes are external or all internal
+        if (extNodes.Count == 0 && lanNodes.Count >= 2)
+        {
+            extNodes.Add(lanNodes[^1]);
+            lanNodes.RemoveAt(lanNodes.Count - 1);
+        }
+
+        const double gwX = 528.0;
+        const double gwY = 212.0;
+        const double lanCx = 205.0;
+        const double lanCy = 212.0;
+        const double lanR = 166.0;
+
+        var sb = new System.Text.StringBuilder();
+
+        // 1) Center Router Radar Dome + Angled Sweep Ray (exact reference silhouette)
+        sb.AppendFormat(
+            CultureInfo.InvariantCulture,
+            "<circle cx=\"{0:F1}\" cy=\"{1:F1}\" r=\"226\" fill=\"url(#m4FlowCoreGlow)\" stroke=\"rgba(56,189,248,0.16)\" stroke-width=\"1.2\" />" +
+            "<circle cx=\"{0:F1}\" cy=\"{1:F1}\" r=\"142\" fill=\"none\" stroke=\"rgba(56,189,248,0.10)\" stroke-dasharray=\"3 6\" />" +
+            "<line x1=\"{0:F1}\" y1=\"{1:F1}\" x2=\"{2:F1}\" y2=\"{3:F1}\" stroke=\"rgba(56,189,248,0.42)\" stroke-width=\"2\" marker-end=\"url(#arrTeal)\" />",
+            gwX, gwY, gwX + 165.0, gwY - 135.0);
+
+        // 2) Left Frosted LAN Bubble
+        sb.AppendFormat(
+            CultureInfo.InvariantCulture,
+            "<circle cx=\"{0:F1}\" cy=\"{1:F1}\" r=\"{2:F1}\" fill=\"url(#m1LanBubbleGlow)\" stroke=\"rgba(45,212,191,0.24)\" stroke-width=\"1.2\" />" +
+            "<text x=\"{0:F1}\" y=\"{3:F1}\" text-anchor=\"middle\" fill=\"#94a3b8\" font-size=\"13\" font-weight=\"700\" letter-spacing=\"1.5\">LAN</text>",
+            lanCx, lanCy, lanR, lanCy - lanR + 28.0);
+
+        // Compact Live Bandwidth badge top-right inside canvas
+        sb.AppendFormat(
+            CultureInfo.InvariantCulture,
+            "<g transform=\"translate(18, 14)\">" +
+            "<rect class=\"soc-bw-hud-bg\" x=\"0\" y=\"0\" width=\"178\" height=\"28\" rx=\"8\" fill=\"rgba(13,20,38,0.85)\" stroke=\"rgba(45,212,191,0.25)\" stroke-width=\"1\" />" +
+            "<text x=\"10\" y=\"18\" fill=\"#2dd4bf\" font-size=\"11\" font-weight=\"700\" font-family=\"'JetBrains Mono',Consolas,monospace\">↓ {0:0.#}</text>" +
+            "<text x=\"86\" y=\"18\" fill=\"#818cf8\" font-size=\"11\" font-weight=\"700\" font-family=\"'JetBrains Mono',Consolas,monospace\">↑ {1:0.#} KB/s</text>" +
+            "</g>",
+            data.DownloadKBps, data.UploadKBps);
+
+        // 3) Compute LAN node positions neatly inside the LAN circle (zero overlap)
+        var lanPositions = new List<(NodeSummaryDto Node, double X, double Y, string FillColor, string IconKind)>();
+        var lanDisplay = lanNodes.Take(6).ToList();
+        var lanCoords = lanDisplay.Count switch
+        {
+            1 => new[] { (205.0, 212.0) },
+            2 => new[] { (205.0, 146.0), (205.0, 276.0) },
+            3 => new[] { (138.0, 152.0), (272.0, 152.0), (205.0, 278.0) },
+            4 => new[] { (134.0, 148.0), (276.0, 148.0), (134.0, 276.0), (276.0, 276.0) },
+            5 => new[] { (138.0, 132.0), (272.0, 132.0), (112.0, 224.0), (294.0, 224.0), (205.0, 306.0) },
+            _ => new[] { (138.0, 126.0), (272.0, 126.0), (112.0, 216.0), (294.0, 216.0), (144.0, 304.0), (266.0, 304.0) }
+        };
+
+        for (var i = 0; i < lanDisplay.Count; i++)
+        {
+            var n = lanDisplay[i];
+            var fill = n.Status switch
+            {
+                "Offline" => "#ef4444",
+                "Warning" => "#f59e0b",
+                "Maintenance" => "#8b5cf6",
+                _ => "#10b981"
+            };
+            var icon = n.NodeType == "Server" ? "server"
+                : (n.Name.Contains("Ultra", StringComparison.OrdinalIgnoreCase)
+                    || n.Name.Contains("Phone", StringComparison.OrdinalIgnoreCase)
+                    || n.Name.Contains("Wi-Fi", StringComparison.OrdinalIgnoreCase)
+                    || n.Name.Contains("WiFi", StringComparison.OrdinalIgnoreCase) ? "wifi" : "workstation");
+            lanPositions.Add((n, lanCoords[i].Item1, lanCoords[i].Item2, fill, icon));
+        }
+
+        // 4) Compute Right External DNS / Internet positions
+        var extPositions = new List<(NodeSummaryDto Node, double X, double Y, string FillColor, string IconKind)>();
+        var extDisplay = extNodes.Take(4).ToList();
+        const double extX = 835.0;
+        for (var i = 0; i < extDisplay.Count; i++)
+        {
+            var n = extDisplay[i];
+            var y = extDisplay.Count == 1
+                ? 212.0
+                : 112.0 + (200.0 * i / (extDisplay.Count - 1));
+            var fill = n.Status switch
+            {
+                "Offline" => "#ef4444",
+                "Warning" => "#f59e0b",
+                "Maintenance" => "#8b5cf6",
+                _ => "#6366f1"
+            };
+            var icon = (i == 0 && n.Name.Contains("DNS", StringComparison.OrdinalIgnoreCase)) ? "server" : "internet";
+            extPositions.Add((n, extX, y, fill, icon));
+        }
+
+        // 5) Draw Animated Dashed S-Curves + Mini Direction Arrows: LAN -> Router Gateway
+        // Connect right-most / representative LAN nodes smoothly to Gateway (all offline nodes always draw a vivid red dashed line!)
+        var anchorLanNodes = lanPositions
+            .Where(p => p.X >= lanCx || p.Node.Status != "Online" || lanPositions.Count <= 2)
+            .ToList();
+        if (anchorLanNodes.Count == 0 && lanPositions.Count > 0) anchorLanNodes.Add(lanPositions[0]);
+
+        foreach (var item in anchorLanNodes)
+        {
+            var sx = item.X + 26.0;
+            var sy = item.Y;
+            var ex = gwX - 28.0;
+            var ey = gwY;
+            var c1x = sx + (ex - sx) * 0.45;
+            var c2x = sx + (ex - sx) * 0.55;
+            var marker = item.Node.Status == "Offline" ? "url(#arrRed)" : item.Node.Status == "Warning" ? "url(#arrAmber)" : "url(#arrTeal)";
+
+            sb.AppendFormat(
+                CultureInfo.InvariantCulture,
+                "<path d=\"M {0:F1} {1:F1} C {2:F1} {1:F1}, {3:F1} {4:F1}, {5:F1} {4:F1}\" fill=\"none\" stroke=\"{6}\" stroke-width=\"2.2\" stroke-opacity=\"0.82\" class=\"soc-flow-dash\" marker-end=\"{7}\" />",
+                sx, sy, c1x, c2x, ey, ex, item.FillColor, marker);
+
+            // Subtle parallel indicator arrow like the reference design
+            var midX = (sx + ex) / 2.0;
+            var midY = (sy + ey) / 2.0 + (sy <= ey ? -16.0 : 16.0);
+            sb.AppendFormat(
+                CultureInfo.InvariantCulture,
+                "<line x1=\"{0:F1}\" y1=\"{1:F1}\" x2=\"{2:F1}\" y2=\"{3:F1}\" stroke=\"{4}\" stroke-opacity=\"0.55\" stroke-width=\"1.4\" marker-end=\"{5}\" />",
+                midX - 22.0, midY - (sy <= ey ? 6.0 : -6.0), midX + 20.0, midY + (sy <= ey ? 8.0 : -8.0), item.FillColor, marker);
+        }
+
+        // 6) Draw Animated Dashed S-Curves + Mini Direction Arrows: Router Gateway -> DNS / Internet
+        foreach (var item in extPositions)
+        {
+            var sx = gwX + 28.0;
+            var sy = gwY;
+            var ex = item.X - 26.0;
+            var ey = item.Y;
+            var c1x = sx + (ex - sx) * 0.45;
+            var c2x = sx + (ex - sx) * 0.55;
+            var marker = item.Node.Status == "Offline" ? "url(#arrRed)" : item.Node.Status == "Warning" ? "url(#arrAmber)" : "url(#arrIndigo)";
+
+            sb.AppendFormat(
+                CultureInfo.InvariantCulture,
+                "<path d=\"M {0:F1} {1:F1} C {2:F1} {1:F1}, {3:F1} {4:F1}, {5:F1} {4:F1}\" fill=\"none\" stroke=\"{6}\" stroke-width=\"2.2\" stroke-opacity=\"0.85\" class=\"soc-flow-dash\" marker-end=\"{7}\" />",
+                sx, sy, c1x, c2x, ey, ex, item.FillColor, marker);
+
+            var midX = (sx + ex) / 2.0;
+            var midY = (sy + ey) / 2.0 + (ey < sy ? -14.0 : 14.0);
+            sb.AppendFormat(
+                CultureInfo.InvariantCulture,
+                "<line x1=\"{0:F1}\" y1=\"{1:F1}\" x2=\"{2:F1}\" y2=\"{3:F1}\" stroke=\"{4}\" stroke-opacity=\"0.55\" stroke-width=\"1.4\" marker-end=\"{5}\" />",
+                midX - 18.0, midY + (ey < sy ? 10.0 : -10.0), midX + 20.0, midY + (ey < sy ? -8.0 : 8.0), item.FillColor, marker);
+        }
+
+        // 7) Render Center Gateway Solid Glowing Cyan Disc
+        var gwFill = gw.Status == "Offline" ? "#ef4444" : gw.Status == "Warning" ? "#f59e0b" : "#06b6d4";
+        var gwSub = gw.LastLatencyMs.HasValue ? $"({gw.EndpointDisplay} • {gw.LastLatencyMs:0.#} ms)" : $"({gw.StatusLabel})";
+        AppendSolidIconNode(sb, gw.Id, gwX, gwY, 24.0, gwFill, "gateway", "Router Gateway", gwSub);
+
+        // 8) Render LAN Solid Glowing Discs
+        foreach (var item in lanPositions)
+        {
+            var shortName = ShortenNodeDisplayName(item.Node.Name, 17);
+            var sub = item.Node.LastLatencyMs.HasValue
+                ? $"{item.Node.LastLatencyMs:0.#} ms"
+                : item.Node.StatusLabel;
+            AppendSolidIconNode(sb, item.Node.Id, item.X, item.Y, 21.0, item.FillColor, item.IconKind, shortName, sub);
+        }
+
+        // 9) Render External DNS / Internet Solid Glowing Indigo Discs
+        foreach (var item in extPositions)
+        {
+            var shortName = ShortenNodeDisplayName(item.Node.Name, 20);
+            var sub = item.Node.LastLatencyMs.HasValue
+                ? $"({item.Node.EndpointDisplay} • {item.Node.LastLatencyMs:0.#} ms)"
+                : $"({item.Node.StatusLabel})";
+            AppendSolidIconNode(sb, item.Node.Id, item.X, item.Y, 22.0, item.FillColor, item.IconKind, shortName, sub);
+        }
+
+        return new MarkupString(sb.ToString());
+    }
+
+    private static void AppendSolidIconNode(
+        System.Text.StringBuilder sb,
+        int nodeId,
+        double cx,
+        double cy,
+        double radius,
+        string fillColor,
+        string iconKind,
+        string title,
+        string subtitle)
+    {
+        var iconSvg = GetNodeInlineSvgIcon(iconKind, cx, cy, "#ffffff");
+        sb.AppendFormat(
+            CultureInfo.InvariantCulture,
+            "<a href=\"/Nodes/Details/{0}\" class=\"soc-flow-node-link\">" +
+            "<circle cx=\"{1:F1}\" cy=\"{2:F1}\" r=\"{3:F1}\" fill=\"{4}\" fill-opacity=\"0.24\" />" +
+            "<circle class=\"soc-solid-node\" cx=\"{1:F1}\" cy=\"{2:F1}\" r=\"{5:F1}\" fill=\"{4}\" stroke=\"rgba(255,255,255,0.28)\" stroke-width=\"1.5\" filter=\"url(#m4ArcGlow)\" />" +
+            "{6}" +
+            "<text x=\"{1:F1}\" y=\"{7:F1}\" text-anchor=\"middle\" class=\"soc-svg-label\" font-size=\"12\" font-weight=\"700\">{8}</text>" +
+            "<text x=\"{1:F1}\" y=\"{9:F1}\" text-anchor=\"middle\" class=\"soc-node-pill-sub\" fill=\"#94a3b8\" font-size=\"10.5\" font-weight=\"500\">{10}</text>" +
+            "</a>",
+            nodeId, cx, cy, radius + 9.0, fillColor, radius, iconSvg,
+            cy + radius + 18.0, System.Net.WebUtility.HtmlEncode(title),
+            cy + radius + 33.0, System.Net.WebUtility.HtmlEncode(subtitle));
+    }
+
+    private static string ShortenNodeDisplayName(string raw, int maxLen)
+    {
+        var clean = raw
+            .Replace("Kết nối Internet (", "", StringComparison.OrdinalIgnoreCase)
+            .Replace("Thiết bị mạng LAN (", "LAN ", StringComparison.OrdinalIgnoreCase)
+            .Replace("Máy chủ Giám sát (", "Monitor ", StringComparison.OrdinalIgnoreCase)
+            .Replace(")", "", StringComparison.OrdinalIgnoreCase)
+            .Trim();
+        return clean.Length > maxLen ? clean[..(maxLen - 1)] + "…" : clean;
+    }
+
+    private static string GetNodeInlineSvgIcon(string kind, double cx, double cy, string color)
+    {
+        return kind switch
+        {
+            "gateway" => string.Format(
+                CultureInfo.InvariantCulture,
+                "<g stroke=\"{2}\" stroke-width=\"1.7\" fill=\"none\" stroke-linecap=\"round\">" +
+                "<rect x=\"{0:F1}\" y=\"{1:F1}\" width=\"18\" height=\"12\" rx=\"2.5\" />" +
+                "<line x1=\"{3:F1}\" y1=\"{4:F1}\" x2=\"{5:F1}\" y2=\"{4:F1}\" />" +
+                "<circle cx=\"{6:F1}\" cy=\"{7:F1}\" r=\"1.2\" fill=\"{2}\" stroke=\"none\" />" +
+                "<circle cx=\"{8:F1}\" cy=\"{7:F1}\" r=\"1.2\" fill=\"{2}\" stroke=\"none\" />" +
+                "</g>",
+                cx - 9, cy - 6, color, cx - 5, cy - 1.5, cx + 5, cx - 4, cy + 2.5, cx + 4),
+            "internet" => string.Format(
+                CultureInfo.InvariantCulture,
+                "<g stroke=\"{2}\" stroke-width=\"1.5\" fill=\"none\">" +
+                "<circle cx=\"{0:F1}\" cy=\"{1:F1}\" r=\"7.5\" />" +
+                "<ellipse cx=\"{0:F1}\" cy=\"{1:F1}\" rx=\"3.5\" ry=\"7.5\" />" +
+                "<line x1=\"{3:F1}\" y1=\"{1:F1}\" x2=\"{4:F1}\" y2=\"{1:F1}\" />" +
+                "</g>",
+                cx, cy, color, cx - 7.5, cx + 7.5),
+            "server" => string.Format(
+                CultureInfo.InvariantCulture,
+                "<g stroke=\"{2}\" stroke-width=\"1.5\" fill=\"none\">" +
+                "<rect x=\"{0:F1}\" y=\"{1:F1}\" width=\"14\" height=\"5\" rx=\"1.2\" />" +
+                "<rect x=\"{0:F1}\" y=\"{3:F1}\" width=\"14\" height=\"5\" rx=\"1.2\" />" +
+                "</g>",
+                cx - 7, cy - 6, color, cy + 1),
+            "wifi" => string.Format(
+                CultureInfo.InvariantCulture,
+                "<g stroke=\"{2}\" stroke-width=\"1.6\" fill=\"none\" stroke-linecap=\"round\">" +
+                "<path d=\"M {0:F1} {1:F1} A 9 9 0 0 1 {3:F1} {1:F1}\" />" +
+                "<path d=\"M {4:F1} {5:F1} A 5 5 0 0 1 {6:F1} {5:F1}\" />" +
+                "<circle cx=\"{7:F1}\" cy=\"{8:F1}\" r=\"1.6\" fill=\"{2}\" stroke=\"none\" />" +
+                "</g>",
+                cx - 6.5, cy - 1, color, cx + 6.5, cx - 3.8, cy + 2, cx + 3.8, cx, cy + 5.5),
+            _ => string.Format(
+                CultureInfo.InvariantCulture,
+                "<g stroke=\"{2}\" stroke-width=\"1.5\" fill=\"none\" stroke-linecap=\"round\">" +
+                "<rect x=\"{0:F1}\" y=\"{1:F1}\" width=\"14\" height=\"9.5\" rx=\"1.5\" />" +
+                "<line x1=\"{3:F1}\" y1=\"{4:F1}\" x2=\"{5:F1}\" y2=\"{4:F1}\" />" +
+                "</g>",
+                cx - 7, cy - 5.5, color, cx - 4.5, cy + 6.5, cx + 4.5)
+        };
+    }
+
+    private static MarkupString RenderRadarSvgMarkup(DashboardSnapshotDto data)
+    {
+        var nodes = data.Nodes ?? new List<NodeSummaryDto>();
+        if (nodes.Count == 0)
+        {
+            return new MarkupString("<text x=\"480\" y=\"225\" text-anchor=\"middle\" fill=\"#94a3b8\" font-size=\"14\">Chưa có thiết bị giám sát.</text>");
+        }
+
+        const double cx = 480.0;
+        const double cy = 220.0;
+        var gw = nodes.FirstOrDefault(n => n.NodeType == "Gateway") ?? nodes[0];
+        var sats = nodes.Where(n => n.Id != gw.Id).ToList();
+
+        var sb = new System.Text.StringBuilder();
+        var positions = new Dictionary<int, (double X, double Y, NodeSummaryDto Node, double Angle)>
+        {
+            [gw.Id] = (cx, cy, gw, 0)
+        };
+
+        var innerMax = sats.Count <= 8 ? sats.Count : (int)Math.Ceiling(sats.Count / 2.0);
+        for (var i = 0; i < sats.Count; i++)
+        {
+            var isInner = i < innerMax;
+            var ringCount = Math.Max(1, isInner ? innerMax : (sats.Count - innerMax));
+            var ringIdx = isInner ? i : (i - innerMax);
+            var phase = isInner
+                ? (ringCount % 2 == 1 ? Math.PI / Math.Max(2, ringCount) : Math.PI / 6.0)
+                : (Math.PI / Math.Max(2, ringCount)) + Math.PI / 6.0;
+            var angle = (2.0 * Math.PI * ringIdx) / ringCount - Math.PI / 2.0 + phase;
+            var rx = sats.Count <= 8 ? 230.0 : (isInner ? 172.0 : 305.0);
+            var ry = sats.Count <= 8 ? 132.0 : (isInner ? 96.0 : 162.0);
+            var x = cx + Math.Cos(angle) * rx;
+            var y = cy + Math.Sin(angle) * ry;
+            positions[sats[i].Id] = (x, y, sats[i], angle);
+        }
+
+        // Curved bioluminescent bezier arcs (Mẫu 4 signature)
+        foreach (var item in positions.Values)
+        {
+            if (item.Node.Id == gw.Id) continue;
+            var parentId = item.Node.ParentId.HasValue && positions.ContainsKey(item.Node.ParentId.Value)
+                ? item.Node.ParentId.Value
+                : gw.Id;
+            var p = positions[parentId];
+            var lineColor = StatusStroke(item.Node.Status);
+            var midX = (p.X + item.X) / 2.0;
+            var midY = (p.Y + item.Y) / 2.0 - 18.0;
+            sb.AppendFormat(
+                CultureInfo.InvariantCulture,
+                "<path d=\"M {0:F1} {1:F1} Q {2:F1} {3:F1} {4:F1} {5:F1}\" fill=\"none\" stroke=\"{6}\" stroke-opacity=\"0.68\" stroke-width=\"2.2\" />",
+                p.X, p.Y, midX, midY, item.X, item.Y, lineColor);
+        }
+
+        // Gateway glowing hub
+        var gwColor = gw.Status == "Online" ? "#8b5cf6" : StatusStroke(gw.Status);
+        var gwLat = gw.LastLatencyMs.HasValue ? $"{gw.LastLatencyMs:0.#} ms" : gw.StatusLabel;
+        sb.AppendFormat(
+            CultureInfo.InvariantCulture,
+            "<a href=\"/Nodes/Details/{0}\">" +
+            "<circle cx=\"{1:F1}\" cy=\"{2:F1}\" r=\"36\" fill=\"rgba(139,92,246,0.16)\" />" +
+            "<circle cx=\"{1:F1}\" cy=\"{2:F1}\" r=\"29\" fill=\"#111528\" stroke=\"{3}\" stroke-width=\"3\" filter=\"url(#bentoNodeGlow)\" />" +
+            "<text x=\"{1:F1}\" y=\"{4:F1}\" text-anchor=\"middle\" fill=\"#c4b5fd\" font-size=\"9.5\" font-weight=\"800\">GATEWAY</text>" +
+            "<text x=\"{1:F1}\" y=\"{5:F1}\" text-anchor=\"middle\" fill=\"#ffffff\" font-size=\"11\" font-weight=\"700\">{6}</text>" +
+            "</a>",
+            gw.Id, cx, cy, gwColor, cy - 4, cy + 12, System.Net.WebUtility.HtmlEncode(gwLat));
+
+        // Satellite glowing circular nodes with radial non-overlapping labels
+        foreach (var item in positions.Values)
+        {
+            if (item.Node.Id == gw.Id) continue;
+            var n = item.Node;
+            var color = StatusStroke(n.Status);
+            var latText = n.LastLatencyMs.HasValue ? $"{n.LastLatencyMs:0.#}ms" : n.StatusLabel;
+            var shortName = n.Name.Length > 26 ? n.Name[..24] + "…" : n.Name;
+            var ux = Math.Cos(item.Angle);
+            var uy = Math.Sin(item.Angle);
+
+            string anchor;
+            double lx, ly;
+            if (Math.Abs(ux) >= 0.35)
+            {
+                anchor = ux > 0 ? "start" : "end";
+                lx = item.X + (ux > 0 ? 29 : -29);
+                ly = item.Y + 4;
+            }
+            else if (uy < 0)
+            {
+                anchor = "middle";
+                lx = item.X;
+                ly = item.Y - 29;
+            }
+            else
+            {
+                anchor = "middle";
+                lx = item.X;
+                ly = item.Y + 37;
+            }
+
+            sb.AppendFormat(
+                CultureInfo.InvariantCulture,
+                "<a href=\"/Nodes/Details/{0}\">" +
+                "<circle cx=\"{1:F1}\" cy=\"{2:F1}\" r=\"25\" fill=\"{3}\" fill-opacity=\"0.12\" />" +
+                "<circle cx=\"{1:F1}\" cy=\"{2:F1}\" r=\"20\" fill=\"#111528\" stroke=\"{3}\" stroke-width=\"2.6\" filter=\"url(#bentoNodeGlow)\" />" +
+                "<text x=\"{1:F1}\" y=\"{4:F1}\" text-anchor=\"middle\" fill=\"#ffffff\" font-size=\"9.5\" font-weight=\"700\">{5}</text>" +
+                "<text x=\"{6:F1}\" y=\"{7:F1}\" text-anchor=\"{8}\" class=\"soc-svg-label\" font-size=\"11.5\" font-weight=\"600\">{9}</text>" +
+                "</a>",
+                n.Id, item.X, item.Y, color, item.Y + 3.5,
+                System.Net.WebUtility.HtmlEncode(latText),
+                lx, ly, anchor, System.Net.WebUtility.HtmlEncode(shortName));
+        }
+
+        return new MarkupString(sb.ToString());
+    }
+
+    private static string ShieldChipStyle(string status, string okBg, string okBorder, string okColor)
+    {
+        var (bg, border, fg) = status switch
+        {
+            "Nguy cấp" => ("rgba(244,63,94,0.18)", "rgba(244,63,94,0.52)", "#fda4af"),
+            "Cảnh báo" => ("rgba(249,115,22,0.16)", "rgba(249,115,22,0.46)", "#fdba74"),
+            _ => (okBg, okBorder, okColor)
+        };
+        return $"display:inline-flex; align-items:center; gap:4px; padding:4px 9px; border-radius:999px; font-size:11px; font-weight:700; text-decoration:none; background:{bg}; border:1px solid {border}; color:{fg};";
+    }
+
+    public void Dispose()
+    {
+        StateService.OnSnapshotUpdated -= HandleLiveSnapshot;
+    }
+}

@@ -1,0 +1,652 @@
+@page "/SecurityWatchdog"
+@page "/SecurityWatchdog/Index"
+@inject SecurityWatchdogService WatchdogService
+@inject NotificationService NotificationService
+@inject DialogService DialogService
+
+<PageTitle>Giám sát An ninh Định kỳ — SchoolNetMonitor</PageTitle>
+
+<RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Wrap="FlexWrap.Wrap" Gap="1rem" class="rz-mb-4">
+    <RadzenStack Gap="0.2rem">
+        <RadzenText TextStyle="TextStyle.H4" TagName="TagName.H1" style="margin:0; font-weight:800;">
+            Giám sát An ninh Định kỳ Tự động — Watchdog
+        </RadzenText>
+        <RadzenText TextStyle="TextStyle.Body2" class="soc-muted" style="margin:0;">
+            Phát hiện cổng LAN mới mở, theo dõi hạn SSL, canh thiết bị lạ bằng Kho MAC Tin cậy (2A) và chống giả mạo ARP Spoofing / MITM mỗi 30 giây (2B).
+        </RadzenText>
+    </RadzenStack>
+    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap">
+        <RadzenBadge BadgeStyle="@(_cfg.EnableFastArpGuard ? BadgeStyle.Success : BadgeStyle.Light)"
+                     Text="@(_cfg.EnableFastArpGuard ? $"ARP Guard • {_cfg.FastArpIntervalSeconds}s" : "ARP Guard tắt")" IsPill="true" />
+        <RadzenBadge BadgeStyle="@(_cfg.Enabled ? BadgeStyle.Info : BadgeStyle.Light)"
+                     Text="@(_cfg.Enabled ? $"Quét định kỳ • {_cfg.CheckIntervalMinutes}p" : "Tạm dừng")" IsPill="true" />
+        <RadzenButton Text="Chạy kiểm tra toàn bộ ngay" Icon="security" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                      IsBusy="_running" Click="RunNowAsync" />
+    </RadzenStack>
+</RadzenStack>
+
+<RadzenRow Gap="1rem" class="rz-mb-4">
+    <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+        <div class="soc-bento-kpi soc-kpi-cyan">
+            <div class="soc-kpi-title">Lượt Quét Gần Nhất</div>
+            <div class="soc-kpi-num" style="font-size:19px;">@_state.LastCheckedAtVn</div>
+            <div class="soc-muted rz-mt-2">@_state.LastRunTrigger • @_state.LastRunDurationMs ms (Tổng @_state.TotalRunsCount lượt)</div>
+        </div>
+    </RadzenColumn>
+    <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+        <div class="soc-bento-kpi soc-kpi-violet">
+            <div class="soc-kpi-title">Mục tiêu Cổng LAN &amp; SSL</div>
+            <div class="soc-kpi-num">@_cfg.PortTargets.Count <span style="font-size:15px; color:#94a3b8;">/ @_cfg.SslTargets.Count</span></div>
+            <div class="soc-muted rz-mt-2">Cảnh báo cổng: @_state.PortResults.Count(r => r.Status is "Critical" or "Warning") • SSL: @_state.SslResults.Count(r => r.Status is "Critical" or "Warning")</div>
+        </div>
+    </RadzenColumn>
+    <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+        <div class="soc-bento-kpi soc-kpi-teal">
+            <div class="soc-kpi-title">Kho MAC Tin cậy / Cấm (2A)</div>
+            <div class="soc-kpi-num" style="color:#2dd4bf;">@_cfg.LanBaselineDevices.Count <span style="font-size:15px; color:#fb7185;">/ @_cfg.BannedMacDevices.Count cấm</span></div>
+            <div class="soc-muted rz-mt-2">Thiết bị lạ: @(_state.LanResult?.RogueCount ?? 0) • MAC ngẫu nhiên: @(_state.LanResult?.RandomizedMacCount ?? 0)</div>
+        </div>
+    </RadzenColumn>
+    <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+        @{ var mitmDanger = (_state.LanResult?.DuplicateMacMitmCount ?? 0) > 0 || (_state.LanResult?.GatewayStatus?.Contains("ĐỔI MAC") == true); }
+        <div class="soc-bento-kpi @(mitmDanger ? "soc-kpi-rose" : "soc-kpi-teal")">
+            <div class="soc-kpi-title">Chống ARP Spoofing (2B)</div>
+            <div class="soc-kpi-num" style="font-size:21px; color:@(mitmDanger ? "#fb7185" : "#2dd4bf");">
+                @(mitmDanger ? "CẢNH BÁO MITM!" : "An toàn")
+            </div>
+            <div class="soc-muted rz-mt-2">Trùng MAC: @(_state.LanResult?.DuplicateMacMitmCount ?? 0) • ARP lúc: @(_state.LanResult?.LastFastArpCheckVn ?? "-")</div>
+        </div>
+    </RadzenColumn>
+</RadzenRow>
+
+<RadzenTabs @bind-SelectedIndex="_activeTab" RenderMode="TabRenderMode.Client">
+    <Tabs>
+        <RadzenTabsItem Text="1. Cổng LAN & Baseline" Icon="router">
+            <RadzenCard class="rz-mt-3">
+                <RadzenRow Gap="0.75rem" AlignItems="AlignItems.End" class="rz-mb-3">
+                    <RadzenColumn Size="12" SizeMD="4">
+                        <RadzenFormField Text="Tên thiết bị" style="width:100%;">
+                            <RadzenTextBox @bind-Value="_newPortName" Placeholder="VD: Laptop / Router" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                    <RadzenColumn Size="12" SizeMD="4">
+                        <RadzenFormField Text="Địa chỉ IP / Hostname" style="width:100%;">
+                            <RadzenTextBox @bind-Value="_newPortHost" Placeholder="VD: 192.168.1.1" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                    <RadzenColumn Size="12" SizeMD="4">
+                        <RadzenButton Text="+ Thêm & Chốt Baseline 16 cổng" Icon="add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                                      IsBusy="_busyPort" Click="AddPortTargetAsync" />
+                    </RadzenColumn>
+                </RadzenRow>
+
+                <RadzenDataGrid Data="@_cfg.PortTargets" TItem="WatchdogPortTarget" Density="Density.Compact" EmptyText="Chưa có mục tiêu cổng LAN.">
+                    <Columns>
+                        <RadzenDataGridColumn Property="Name" Title="Thiết bị">
+                            <Template Context="t"><strong>@t.Name</strong><div class="soc-muted"><code>@t.HostAddress</code></div></Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Title="Baseline chuẩn" Width="170px">
+                            <Template Context="t">
+                                <code>@(t.HasBaseline ? (t.BaselinePorts.Count > 0 ? string.Join(",", t.BaselinePorts) : "0 cổng") : "Chưa chốt")</code>
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Title="Trạng thái gần nhất">
+                            <Template Context="t">
+                                @{ var st = _state.PortResults.FirstOrDefault(r => r.TargetId == t.Id); }
+                                <RadzenBadge BadgeStyle="@WatchdogBadge(st?.Status)" Text="@(st?.Status ?? "Chờ quét")" IsPill="true" />
+                                @if (st != null) { <div class="soc-muted">@st.Summary</div> }
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Title="Thao tác" Width="195px">
+                            <Template Context="t">
+                                <RadzenStack Orientation="Orientation.Horizontal" Gap="0.35rem">
+                                    <RadzenButton Text="Chốt Baseline" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Secondary" Click="@(() => CapturePortBaselineAsync(t.Id))" />
+                                    <RadzenButton Icon="delete" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Click="@(() => DeletePort(t.Id))" />
+                                </RadzenStack>
+                            </Template>
+                        </RadzenDataGridColumn>
+                    </Columns>
+                </RadzenDataGrid>
+            </RadzenCard>
+        </RadzenTabsItem>
+
+        <RadzenTabsItem Text="2. Website & Chứng chỉ SSL" Icon="lock">
+            <RadzenCard class="rz-mt-3">
+                <RadzenRow Gap="0.75rem" AlignItems="AlignItems.End" class="rz-mb-3">
+                    <RadzenColumn Size="12" SizeMD="4">
+                        <RadzenFormField Text="Tên dịch vụ / Website" style="width:100%;">
+                            <RadzenTextBox @bind-Value="_newSslName" Placeholder="VD: Cổng thông tin Trường" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                    <RadzenColumn Size="12" SizeMD="5">
+                        <RadzenFormField Text="URL HTTPS" style="width:100%;">
+                            <RadzenTextBox @bind-Value="_newSslUrl" Placeholder="VD: https://google.com" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                    <RadzenColumn Size="12" SizeMD="3">
+                        <RadzenButton Text="+ Thêm theo dõi SSL" Icon="add" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Click="AddSslTarget" />
+                    </RadzenColumn>
+                </RadzenRow>
+
+                <RadzenDataGrid Data="@_cfg.SslTargets" TItem="WatchdogSslTarget" Density="Density.Compact" EmptyText="Chưa có Website nào.">
+                    <Columns>
+                        <RadzenDataGridColumn Property="Name" Title="Website / URL">
+                            <Template Context="s"><strong>@s.Name</strong><div class="soc-muted"><code>@s.Url</code></div></Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Title="Chứng chỉ SSL" Width="170px">
+                            <Template Context="s">
+                                @{ var st = _state.SslResults.FirstOrDefault(r => r.TargetId == s.Id); }
+                                @if (st != null && st.HasSsl)
+                                {
+                                    <div>Còn <strong>@st.SslDaysRemaining ngày</strong></div>
+                                    <div class="soc-muted">Hạn: @st.SslValidToVn</div>
+                                }
+                                else { <span class="soc-muted">-</span> }
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Title="Trạng thái">
+                            <Template Context="s">
+                                @{ var st = _state.SslResults.FirstOrDefault(r => r.TargetId == s.Id); }
+                                <RadzenBadge BadgeStyle="@WatchdogBadge(st?.Status)" Text="@(st?.Status ?? "Chờ quét")" IsPill="true" />
+                                @if (st != null) { <div class="soc-muted">@st.Summary</div> }
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Title="Xóa" Width="80px">
+                            <Template Context="s">
+                                <RadzenButton Icon="delete" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Click="@(() => DeleteSsl(s.Id))" />
+                            </Template>
+                        </RadzenDataGridColumn>
+                    </Columns>
+                </RadzenDataGrid>
+            </RadzenCard>
+        </RadzenTabsItem>
+
+        <RadzenTabsItem Text="3. Kho MAC Tin cậy (2A) & Chống ARP Spoofing (2B)" Icon="shield">
+            <RadzenStack Gap="1rem" class="rz-mt-3">
+                <!-- COMPACT GATEWAY LOCK & ARP ACTION STRIP (REDUCES SCROLLING ON TAB 3) -->
+                <div class="soc-nic-strip">
+                    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                        <RadzenIcon Icon="lock" style="font-size:18px; color:#2dd4bf;" />
+                        <span>Gateway <code>@(_state.LanResult?.GatewayIp ?? (_cfg.PinnedGatewayIp != "" ? _cfg.PinnedGatewayIp : "-"))</code></span>
+                        <span class="soc-muted">MAC chuẩn: <code style="color:#5eead4;">@(string.IsNullOrWhiteSpace(_cfg.PinnedGatewayMac) ? "Chưa khóa" : _cfg.PinnedGatewayMac)</code></span>
+                        <RadzenBadge BadgeStyle="@GatewayBadge(_state.LanResult?.GatewayStatus)" Text="@(_state.LanResult?.GatewayStatus ?? "Chờ quét")" IsPill="true" />
+                    </div>
+                    <RadzenStack Orientation="Orientation.Horizontal" Gap="0.4rem" Wrap="FlexWrap.Wrap">
+                        <RadzenButton Text="Khóa MAC Gateway" Icon="lock" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Info"
+                                      IsBusy="_busyGw" Click="PinGatewayMacAsync" />
+                        <RadzenButton Text="Quét ARP ngay" Icon="bolt" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Secondary"
+                                      IsBusy="_busyFastArp" Click="RunFastArpNowAsync" />
+                        <RadzenButton Text="Chốt Kho MAC Tin cậy" Icon="radar" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Primary"
+                                      IsBusy="_busyLan" Click="CaptureLanBaselineAsync" />
+                    </RadzenStack>
+                </div>
+
+                <!-- ACTIVE FINDINGS (ROGUE / ARP MITM / GATEWAY CHANGED / BANNED) -->
+                @if (_state.LanResult != null && _state.LanResult.Findings.Count > 0)
+                {
+                    var hasCrit = _state.LanResult.Findings.Any(f => f.Severity == "Critical");
+                    <RadzenCard>
+                        <RadzenAlert AlertStyle="@(hasCrit ? AlertStyle.Danger : AlertStyle.Warning)" Variant="Variant.Flat" Shade="Shade.Dark" AllowClose="false" class="rz-mb-3">
+                            Phát hiện <strong>@_state.LanResult.Findings.Count</strong> cảnh báo an ninh LAN / ARP!
+                            @if (_state.LanResult.DuplicateMacMitmCount > 0)
+                            {
+                                <span> • <strong>@_state.LanResult.DuplicateMacMitmCount</strong> nghi vấn trùng MAC (ARP Spoofing MITM)!</span>
+                            }
+                        </RadzenAlert>
+                        <RadzenDataGrid Data="@_state.LanResult.Findings" TItem="WatchdogLanFindingItem" Density="Density.Compact">
+                            <Columns>
+                                <RadzenDataGridColumn Property="Severity" Title="Mức độ" Width="95px">
+                                    <Template Context="lf">
+                                        <RadzenBadge BadgeStyle="@WatchdogBadge(lf.Severity)" Text="@lf.Severity" IsPill="true" />
+                                    </Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn Property="IpAddress" Title="IP / Liên quan" Width="150px">
+                                    <Template Context="lf">
+                                        <code>@lf.IpAddress</code>
+                                        @if (!string.IsNullOrWhiteSpace(lf.RelatedIps) && lf.RelatedIps != lf.IpAddress)
+                                        {
+                                            <div class="soc-muted" style="font-size:11px;">@lf.RelatedIps</div>
+                                        }
+                                    </Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn Property="MacAddress" Title="MAC Hiện tại" Width="175px">
+                                    <Template Context="lf">
+                                        <code>@lf.MacAddress</code>
+                                        @if (lf.IsRandomizedMac)
+                                        {
+                                            <div><RadzenBadge BadgeStyle="BadgeStyle.Info" Text="MAC ngẫu nhiên" IsPill="true" /></div>
+                                        }
+                                    </Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn Property="Vendor" Title="Hãng (OUI)" Width="135px" />
+                                <RadzenDataGridColumn Property="ChangeType" Title="Chi tiết phát hiện">
+                                    <Template Context="lf">
+                                        <strong>@lf.ChangeType</strong>
+                                        <div class="soc-muted">Chuẩn kỳ vọng: <code>@lf.ExpectedMac</code></div>
+                                    </Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn Title="Xử lý" Width="190px" Sortable="false">
+                                    <Template Context="lf">
+                                        <RadzenStack Orientation="Orientation.Horizontal" Gap="0.35rem" Wrap="FlexWrap.Wrap">
+                                            @if (lf.CategoryCode != "ARP_MITM")
+                                            {
+                                                <RadzenButton Text="Tin cậy" Icon="check" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Success"
+                                                              Click="@(() => ApproveLanDevice(lf))" />
+                                            }
+                                            @if (lf.CategoryCode != "BANNED_MAC" && lf.CategoryCode != "GATEWAY_MAC_CHANGED")
+                                            {
+                                                <RadzenButton Text="Cấm MAC" Icon="block" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined"
+                                                              Click="@(() => BanDevice(lf.MacAddress, lf.IpAddress, lf.ChangeType))" />
+                                            }
+                                        </RadzenStack>
+                                    </Template>
+                                </RadzenDataGridColumn>
+                            </Columns>
+                        </RadzenDataGrid>
+                    </RadzenCard>
+                }
+
+                <!-- LIVE CURRENT ARP / LAN DEVICES -->
+                <RadzenCard>
+                    <RadzenText TextStyle="TextStyle.Subtitle1" style="margin:0 0 8px; font-weight:800;">
+                        Thiết bị Hiện Đang Thấy Trong Bảng ARP / LAN (@(_state.LanResult?.CurrentDevices.Count ?? 0))
+                    </RadzenText>
+                    <RadzenDataGrid Data="@(_state.LanResult?.CurrentDevices ?? new List<WatchdogLanDeviceBaseline>())" TItem="WatchdogLanDeviceBaseline"
+                                    AllowSorting="true" AllowPaging="true" PageSize="8" Density="Density.Compact"
+                                    EmptyText="Bấm 'Quét ARP ngay' hoặc 'Quét LAN & Chốt Kho MAC Tin cậy' để nạp danh sách thiết bị.">
+                        <Columns>
+                            <RadzenDataGridColumn Property="IpAddress" Title="IP" Width="135px">
+                                <Template Context="d">
+                                    <code>@d.IpAddress</code>
+                                    @if (d.IsGateway) { <RadzenBadge BadgeStyle="BadgeStyle.Info" Text="Gateway" IsPill="true" style="margin-left:4px;" /> }
+                                </Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn Property="MacAddress" Title="Địa chỉ MAC" Width="175px">
+                                <Template Context="d">
+                                    <div><code>@d.MacAddress</code></div>
+                                    @if (d.IsRandomizedMac) { <div class="rz-mt-1"><span class="soc-cat-tag violet">Private Wi-Fi (MAC ngẫu nhiên)</span></div> }
+                                </Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn Property="Vendor" Title="Hãng (OUI)" Width="170px" />
+                            <RadzenDataGridColumn Property="Hostname" Title="Tên thiết bị" />
+                            <RadzenDataGridColumn Title="Trạng thái" Width="130px" Sortable="false">
+                                <Template Context="d">
+                                    @{ var devStatus = GetDeviceTrustStatus(d); }
+                                    <RadzenBadge BadgeStyle="@devStatus.Style" Text="@devStatus.Label" IsPill="true" />
+                                </Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn Title="Thao tác" Width="175px" Sortable="false">
+                                <Template Context="d">
+                                    <RadzenStack Orientation="Orientation.Horizontal" Gap="0.3rem">
+                                        @if (!IsTrustedMac(d.MacAddress))
+                                        {
+                                            <RadzenButton Text="Tin cậy" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Success" Variant="Variant.Outlined"
+                                                          Click="@(() => ApproveRawDevice(d.IpAddress, d.MacAddress, d.Hostname))" />
+                                        }
+                                        @if (!d.IsGateway && !IsBannedMac(d.MacAddress) && d.MacAddress != "-")
+                                        {
+                                            <RadzenButton Text="Cấm" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined"
+                                                          Click="@(() => BanDevice(d.MacAddress, d.IpAddress, $"Chặn thủ công từ LAN ({d.Hostname})"))" />
+                                        }
+                                    </RadzenStack>
+                                </Template>
+                            </RadzenDataGridColumn>
+                        </Columns>
+                    </RadzenDataGrid>
+                </RadzenCard>
+
+                <!-- TRUSTED MAC BASELINE + MANUAL ADD + BLACKLIST -->
+                <RadzenRow Gap="1rem">
+                    <RadzenColumn Size="12" SizeLG="7">
+                        <RadzenCard style="height:100%;">
+                            <RadzenText TextStyle="TextStyle.Subtitle1" style="margin:0 0 8px; font-weight:800;">
+                                Kho MAC Tin cậy Đã Lưu (@_cfg.LanBaselineDevices.Count)
+                            </RadzenText>
+                            <RadzenRow Gap="0.5rem" AlignItems="AlignItems.End" class="rz-mb-3">
+                                <RadzenColumn Size="12" SizeMD="3">
+                                    <RadzenTextBox @bind-Value="_manualIp" Placeholder="IP (VD: 192.168.1.50)" style="width:100%;" />
+                                </RadzenColumn>
+                                <RadzenColumn Size="12" SizeMD="4">
+                                    <RadzenTextBox @bind-Value="_manualMac" Placeholder="MAC (AA-BB-CC-DD-EE-FF)" style="width:100%;" />
+                                </RadzenColumn>
+                                <RadzenColumn Size="12" SizeMD="3">
+                                    <RadzenTextBox @bind-Value="_manualHost" Placeholder="Tên thiết bị" style="width:100%;" />
+                                </RadzenColumn>
+                                <RadzenColumn Size="12" SizeMD="2">
+                                    <RadzenButton Text="+ Lưu" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Primary" Click="AddManualTrustedMac" style="width:100%;" />
+                                </RadzenColumn>
+                            </RadzenRow>
+
+                            <RadzenDataGrid Data="@_cfg.LanBaselineDevices" TItem="WatchdogLanDeviceBaseline" AllowSorting="true" AllowPaging="true" PageSize="8"
+                                            Density="Density.Compact" EmptyText="Chưa chốt Kho MAC Tin cậy.">
+                                <Columns>
+                                    <RadzenDataGridColumn Property="MacAddress" Title="MAC chuẩn" Width="155px">
+                                        <Template Context="d"><code>@d.MacAddress</code></Template>
+                                    </RadzenDataGridColumn>
+                                    <RadzenDataGridColumn Property="IpAddress" Title="IP gần nhất" Width="125px">
+                                        <Template Context="d"><code>@d.IpAddress</code></Template>
+                                    </RadzenDataGridColumn>
+                                    <RadzenDataGridColumn Property="Hostname" Title="Thiết bị / Hãng">
+                                        <Template Context="d">
+                                            <strong>@d.Hostname</strong>
+                                            <div class="soc-muted">@(string.IsNullOrWhiteSpace(d.Vendor) ? SecurityWatchdogService.ResolveMacVendor(d.MacAddress) : d.Vendor)</div>
+                                        </Template>
+                                    </RadzenDataGridColumn>
+                                    <RadzenDataGridColumn Title="Xóa" Width="64px" Sortable="false">
+                                        <Template Context="d">
+                                            <RadzenButton Icon="delete" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined"
+                                                          Click="@(() => DeleteLanDevice(d.MacAddress != "-" ? d.MacAddress : d.IpAddress))" />
+                                        </Template>
+                                    </RadzenDataGridColumn>
+                                </Columns>
+                            </RadzenDataGrid>
+                        </RadzenCard>
+                    </RadzenColumn>
+
+                    <RadzenColumn Size="12" SizeLG="5">
+                        <RadzenCard style="height:100%;">
+                            <RadzenText TextStyle="TextStyle.Subtitle1" style="margin:0 0 8px; font-weight:800;">
+                                Danh sách Cấm / Theo dõi MAC (Blacklist: @_cfg.BannedMacDevices.Count)
+                            </RadzenText>
+                            <div class="soc-muted rz-mb-2">Nếu MAC nằm trong danh sách này xuất hiện trên bất kỳ IP nào, hệ thống báo động mức Critical &amp; bắn Telegram ngay.</div>
+                            <RadzenDataGrid Data="@_cfg.BannedMacDevices" TItem="WatchdogBannedMacItem" Density="Density.Compact" EmptyText="Chưa có MAC nào trong Danh sách Cấm.">
+                                <Columns>
+                                    <RadzenDataGridColumn Property="MacAddress" Title="MAC bị cấm" Width="155px">
+                                        <Template Context="b">
+                                            <code style="color:#fb7185;">@b.MacAddress</code>
+                                            <div class="soc-muted">IP cuối: @b.LastSeenIp</div>
+                                        </Template>
+                                    </RadzenDataGridColumn>
+                                    <RadzenDataGridColumn Property="Reason" Title="Lý do / Thời gian">
+                                        <Template Context="b">
+                                            <div>@b.Reason</div>
+                                            <div class="soc-muted">@b.BannedAtVn</div>
+                                        </Template>
+                                    </RadzenDataGridColumn>
+                                    <RadzenDataGridColumn Title="Gỡ" Width="68px" Sortable="false">
+                                        <Template Context="b">
+                                            <RadzenButton Text="Gỡ" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Secondary"
+                                                          Click="@(() => UnbanMac(b.MacAddress))" />
+                                        </Template>
+                                    </RadzenDataGridColumn>
+                                </Columns>
+                            </RadzenDataGrid>
+                        </RadzenCard>
+                    </RadzenColumn>
+                </RadzenRow>
+            </RadzenStack>
+        </RadzenTabsItem>
+
+        <RadzenTabsItem Text="4. Cấu hình & Nhật ký Watchdog" Icon="history">
+            <RadzenCard class="rz-mt-3 rz-mb-4">
+                <RadzenRow Gap="1rem" class="rz-mb-3">
+                    <RadzenColumn Size="12" SizeMD="3">
+                        <RadzenFormField Text="Chu kỳ quét đầy đủ (phút)" style="width:100%;">
+                            <RadzenNumeric @bind-Value="_cfg.CheckIntervalMinutes" Min="1" Max="1440" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                    <RadzenColumn Size="12" SizeMD="3">
+                        <RadzenFormField Text="Chu kỳ ARP Guard nhanh (giây)" style="width:100%;">
+                            <RadzenNumeric @bind-Value="_cfg.FastArpIntervalSeconds" Min="15" Max="300" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                    <RadzenColumn Size="12" SizeMD="3">
+                        <RadzenFormField Text="Nhắc SSL sắp hết hạn (ngày)" style="width:100%;">
+                            <RadzenNumeric @bind-Value="_cfg.SslExpiryWarningDays" Min="1" Max="90" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                    <RadzenColumn Size="12" SizeMD="3">
+                        <RadzenFormField Text="Chống spam báo trùng (phút)" style="width:100%;">
+                            <RadzenNumeric @bind-Value="_cfg.AlertCooldownMinutes" Min="5" Max="1440" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                </RadzenRow>
+                <RadzenStack Orientation="Orientation.Horizontal" Wrap="FlexWrap.Wrap" Gap="1.15rem" class="rz-mb-3">
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.45rem"><RadzenSwitch @bind-Value="_cfg.Enabled" /><span>Tự động quét nền</span></RadzenStack>
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.45rem"><RadzenSwitch @bind-Value="_cfg.EnableFastArpGuard" /><span>Cảm biến ARP MITM nhanh (2B)</span></RadzenStack>
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.45rem"><RadzenSwitch @bind-Value="_cfg.MonitorLanDevices" /><span>Canh thiết bị lạ theo MAC (2A)</span></RadzenStack>
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.45rem"><RadzenSwitch @bind-Value="_cfg.IgnoreRandomizedMacAlerts" /><span>Bỏ qua cảnh báo MAC ngẫu nhiên (chống báo giả điện thoại)</span></RadzenStack>
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.45rem"><RadzenSwitch @bind-Value="_cfg.SyncAlertsToIncidents" /><span>Đẩy cảnh báo sang Sự cố &amp; Dashboard</span></RadzenStack>
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.45rem"><RadzenSwitch @bind-Value="_cfg.NotifyTelegram" /><span>Gửi Telegram</span></RadzenStack>
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.45rem"><RadzenSwitch @bind-Value="_cfg.LanActivePingSweep" /><span>Quét Ping làm mới ARP</span></RadzenStack>
+                </RadzenStack>
+                <RadzenButton Text="Lưu cấu hình Watchdog" Icon="save" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Primary" Click="SaveSettings" />
+            </RadzenCard>
+
+            <RadzenCard>
+                <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.SpaceBetween" AlignItems="AlignItems.Center" class="rz-mb-2">
+                    <RadzenText TextStyle="TextStyle.Subtitle1" style="margin:0; font-weight:700;">Nhật ký Sự kiện Watchdog (@_state.Events.Count)</RadzenText>
+                    <RadzenButton Text="Xóa nhật ký" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Click="ClearEventsAsync" />
+                </RadzenStack>
+                <RadzenDataGrid Data="@_state.Events" TItem="WatchdogEventItem" AllowPaging="true" PageSize="10" Density="Density.Compact" EmptyText="Chưa có sự kiện nào.">
+                    <Columns>
+                        <RadzenDataGridColumn Property="TimestampVn" Title="Thời gian" Width="140px" />
+                        <RadzenDataGridColumn Property="Category" Title="Nhóm" Width="135px" />
+                        <RadzenDataGridColumn Property="Severity" Title="Mức độ" Width="105px">
+                            <Template Context="e"><RadzenBadge BadgeStyle="@WatchdogBadge(e.Severity)" Text="@e.Severity" IsPill="true" /></Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="TargetName" Title="Mục tiêu" Width="170px" />
+                        <RadzenDataGridColumn Property="Title" Title="Nội dung">
+                            <Template Context="e"><strong>@e.Title</strong><div class="soc-muted">@e.Details</div></Template>
+                        </RadzenDataGridColumn>
+                    </Columns>
+                </RadzenDataGrid>
+            </RadzenCard>
+        </RadzenTabsItem>
+    </Tabs>
+</RadzenTabs>
+
+@code {
+    private SecurityWatchdogSettings _cfg = new();
+    private SecurityWatchdogState _state = new();
+    private int _activeTab;
+    private string _newPortName = string.Empty;
+    private string _newPortHost = string.Empty;
+    private string _newSslName = string.Empty;
+    private string _newSslUrl = string.Empty;
+    private string _manualIp = string.Empty;
+    private string _manualMac = string.Empty;
+    private string _manualHost = string.Empty;
+    private bool _running, _busyPort, _busyLan, _busyGw, _busyFastArp;
+
+    protected override void OnInitialized() => Reload();
+
+    private void Reload()
+    {
+        _cfg = WatchdogService.GetSettings();
+        _state = WatchdogService.GetState();
+    }
+
+    private void SaveSettings()
+    {
+        WatchdogService.UpdateGeneralSettings(
+            _cfg.Enabled,
+            _cfg.CheckIntervalMinutes,
+            _cfg.SslExpiryWarningDays,
+            _cfg.AlertCooldownMinutes,
+            _cfg.NotifyTelegram,
+            _cfg.MonitorLanDevices,
+            _cfg.LanActivePingSweep,
+            _cfg.EnableFastArpGuard,
+            _cfg.FastArpIntervalSeconds,
+            _cfg.IgnoreRandomizedMacAlerts,
+            _cfg.SyncAlertsToIncidents);
+        Reload();
+        NotificationService.Notify(NotificationSeverity.Success, "Watchdog", "Đã lưu cấu hình bảo vệ & ARP Guard.");
+    }
+
+    private async Task AddPortTargetAsync()
+    {
+        _busyPort = true;
+        try
+        {
+            var res = WatchdogService.AddPortTarget(_newPortName, _newPortHost, out var added);
+            if (!res.Success || added == null)
+            {
+                NotificationService.Notify(NotificationSeverity.Warning, "Cổng LAN", res.Message);
+                return;
+            }
+            var (ok, baseMsg) = await WatchdogService.CapturePortBaselineAsync(added.Id);
+            _newPortName = string.Empty; _newPortHost = string.Empty;
+            Reload();
+            NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Info, "Cổng LAN", $"{res.Message} {baseMsg}");
+        }
+        finally { _busyPort = false; }
+    }
+
+    private async Task CapturePortBaselineAsync(string id)
+    {
+        var (ok, msg) = await WatchdogService.CapturePortBaselineAsync(id);
+        Reload();
+        NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Error, "Chốt Baseline", msg);
+    }
+
+    private void DeletePort(string id) { WatchdogService.RemovePortTarget(id); Reload(); }
+
+    private void AddSslTarget()
+    {
+        var (ok, msg) = WatchdogService.AddSslTarget(_newSslName, _newSslUrl);
+        if (ok) { _newSslName = string.Empty; _newSslUrl = string.Empty; }
+        Reload();
+        NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Warning, "Theo dõi SSL", msg);
+    }
+
+    private void DeleteSsl(string id) { WatchdogService.RemoveSslTarget(id); Reload(); }
+
+    private async Task PinGatewayMacAsync()
+    {
+        _busyGw = true;
+        try
+        {
+            var (ok, msg) = await WatchdogService.PinCurrentGatewayMacAsync();
+            Reload();
+            NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Warning, "Khóa MAC Gateway", msg);
+        }
+        finally { _busyGw = false; }
+    }
+
+    private async Task RunFastArpNowAsync()
+    {
+        _busyFastArp = true;
+        try
+        {
+            var res = await WatchdogService.RunFastArpGuardCheckAsync("Kiểm tra ARP thủ công");
+            Reload();
+            var msg = res?.Summary ?? "Đã đọc xong bảng ARP hiện tại.";
+            NotificationService.Notify(res?.Status == "Critical" ? NotificationSeverity.Error : res?.Status == "Warning" ? NotificationSeverity.Warning : NotificationSeverity.Success, "ARP Guard", msg);
+        }
+        finally { _busyFastArp = false; }
+    }
+
+    private async Task CaptureLanBaselineAsync()
+    {
+        _busyLan = true;
+        try
+        {
+            var (ok, msg) = await WatchdogService.CaptureLanBaselineAsync();
+            Reload();
+            NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Warning, "Kho MAC Tin cậy", msg);
+        }
+        finally { _busyLan = false; }
+    }
+
+    private void ApproveLanDevice(WatchdogLanFindingItem lf)
+        => ApproveRawDevice(lf.IpAddress, lf.MacAddress, lf.Hostname);
+
+    private void ApproveRawDevice(string ip, string mac, string hostname)
+    {
+        var (ok, msg) = WatchdogService.ApproveLanDeviceToBaseline(ip, mac, hostname);
+        Reload();
+        NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Warning, "Kho MAC Tin cậy", msg);
+    }
+
+    private void AddManualTrustedMac()
+    {
+        var (ok, msg) = WatchdogService.ApproveLanDeviceToBaseline(_manualIp, _manualMac, _manualHost);
+        if (ok) { _manualIp = string.Empty; _manualMac = string.Empty; _manualHost = string.Empty; }
+        Reload();
+        NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Warning, "Kho MAC Tin cậy", msg);
+    }
+
+    private void BanDevice(string mac, string ip, string reason)
+    {
+        var (ok, msg) = WatchdogService.BanMacDevice(mac, ip, reason);
+        Reload();
+        NotificationService.Notify(ok ? NotificationSeverity.Warning : NotificationSeverity.Error, "Danh sách Cấm MAC", msg);
+    }
+
+    private void UnbanMac(string mac)
+    {
+        WatchdogService.UnbanMacDevice(mac);
+        Reload();
+        NotificationService.Notify(NotificationSeverity.Info, "Gỡ cấm MAC", $"Đã gỡ {mac} khỏi Danh sách Cấm.");
+    }
+
+    private void DeleteLanDevice(string ipOrMac) { WatchdogService.RemoveLanBaselineDevice(ipOrMac); Reload(); }
+
+    private async Task ClearEventsAsync()
+    {
+        var ok = await DialogService.Confirm("Xóa toàn bộ nhật ký sự kiện Watchdog?", "Xác nhận xóa nhật ký",
+            new ConfirmOptions { OkButtonText = "Xóa hết", CancelButtonText = "Hủy" });
+        if (ok != true) return;
+        WatchdogService.ClearEvents();
+        Reload();
+    }
+
+    private async Task RunNowAsync()
+    {
+        _running = true;
+        try
+        {
+            var st = await WatchdogService.RunWatchdogCycleAsync("Thủ công");
+            Reload();
+            NotificationService.Notify(NotificationSeverity.Success, "Quét Watchdog hoàn tất",
+                $"Đã quét {st.PortResults.Count} cổng LAN, {st.SslResults.Count} SSL, {st.LanResult?.CurrentDetectedCount ?? 0} thiết bị LAN trong {st.LastRunDurationMs} ms.");
+        }
+        finally { _running = false; }
+    }
+
+    private bool IsTrustedMac(string mac)
+    {
+        var norm = SecurityWatchdogService.NormalizeMac(mac);
+        return norm != "-" && _cfg.LanBaselineDevices.Any(d =>
+            string.Equals(SecurityWatchdogService.NormalizeMac(d.MacAddress), norm, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private bool IsBannedMac(string mac)
+    {
+        var norm = SecurityWatchdogService.NormalizeMac(mac);
+        return norm != "-" && _cfg.BannedMacDevices.Any(b =>
+            string.Equals(SecurityWatchdogService.NormalizeMac(b.MacAddress), norm, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private (BadgeStyle Style, string Label) GetDeviceTrustStatus(WatchdogLanDeviceBaseline d)
+    {
+        if (IsBannedMac(d.MacAddress)) return (BadgeStyle.Danger, "Bị cấm");
+        if (d.IsGateway)
+        {
+            var pinned = SecurityWatchdogService.NormalizeMac(_cfg.PinnedGatewayMac);
+            if (pinned != "-" && !string.Equals(pinned, SecurityWatchdogService.NormalizeMac(d.MacAddress), StringComparison.OrdinalIgnoreCase))
+                return (BadgeStyle.Danger, "ĐỔI MAC!");
+            return (BadgeStyle.Info, "Gateway");
+        }
+        if (IsTrustedMac(d.MacAddress)) return (BadgeStyle.Success, "Tin cậy");
+        return (BadgeStyle.Warning, "Chưa tin cậy");
+    }
+
+    private static BadgeStyle GatewayBadge(string? status)
+    {
+        if (string.IsNullOrWhiteSpace(status)) return BadgeStyle.Light;
+        if (status.Contains("ĐỔI MAC", StringComparison.OrdinalIgnoreCase)) return BadgeStyle.Danger;
+        if (status.Contains("An toàn", StringComparison.OrdinalIgnoreCase)) return BadgeStyle.Success;
+        return BadgeStyle.Warning;
+    }
+
+    private static BadgeStyle WatchdogBadge(string? s) => s switch
+    {
+        "OK" or "Info" => BadgeStyle.Success,
+        "Warning" => BadgeStyle.Warning,
+        "Critical" => BadgeStyle.Danger,
+        _ => BadgeStyle.Light
+    };
+}

@@ -1,0 +1,52 @@
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Đã xảy ra lỗi — SchoolNetMonitor</title>
+    <style>
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #080a16;
+            color: #e8edf7;
+            font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+            padding: 20px;
+        }
+        .err-card {
+            max-width: 520px;
+            width: 100%;
+            background: #111528;
+            border: 1px solid rgba(244, 63, 94, 0.35);
+            border-radius: 16px;
+            padding: 28px;
+            box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
+        }
+        h1 { margin: 0 0 10px; font-size: 22px; color: #fb7185; }
+        p { margin: 0 0 20px; color: #94a3b8; line-height: 1.6; font-size: 14px; }
+        a.btn {
+            display: inline-block;
+            padding: 9px 18px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #14b8a6 0%, #0d9488 100%);
+            color: #042f2e;
+            font-weight: 700;
+            text-decoration: none;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="err-card">
+        <h1>Đã xảy ra lỗi hệ thống</h1>
+        <p>Yêu cầu không thể xử lý lúc này. Vui lòng quay lại trang Tổng quan Hạ tầng và thử lại.</p>
+        <a href="/" class="btn">Quay về Tổng quan</a>
+    </div>
+</body>
+</html>

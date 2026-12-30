@@ -1,0 +1,422 @@
+@page "/Nodes/Details/{Id:int}"
+@inject IServiceScopeFactory ScopeFactory
+@inject NotificationService NotificationService
+@inject NavigationManager Nav
+
+<PageTitle>@(_vm?.Node != null ? $"Chi tiết: {_vm.Node.Name}" : "Chi tiết Thiết bị") — SchoolNetMonitor</PageTitle>
+
+@if (_loading)
+{
+    <RadzenStack AlignItems="AlignItems.Center" JustifyContent="JustifyContent.Center" style="min-height:260px;">
+        <RadzenProgressBarCircular ShowValue="false" Mode="ProgressBarMode.Indeterminate" />
+        <RadzenText TextStyle="TextStyle.Body2" class="soc-muted">Đang tải hồ sơ chi tiết thiết bị...</RadzenText>
+    </RadzenStack>
+}
+else if (_vm == null)
+{
+    <RadzenAlert AlertStyle="AlertStyle.Warning" Variant="Variant.Flat" Shade="Shade.Dark" AllowClose="false">
+        Không tìm thấy thiết bị có mã <code>#@Id</code>.
+        <div class="rz-mt-2">
+            <RadzenButton Text="Quay về Danh sách Thiết bị" Icon="arrow_back" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                          Click="@(() => Nav.NavigateTo("/Nodes"))" />
+        </div>
+    </RadzenAlert>
+}
+else
+{
+    var node = _vm.Node;
+    var endpointText = node.SnmpEnabled
+        ? $"{node.HostAddress}:{node.SnmpPort} (SNMPv2c • {node.SnmpCommunity})"
+        : node.HostAddress.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+            ? node.HostAddress
+            : node.Port.HasValue ? $"{node.HostAddress}:{node.Port} (TCP)" : $"{node.HostAddress} (ICMP Ping)";
+
+    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Wrap="FlexWrap.Wrap" Gap="1rem" class="rz-mb-4">
+        <RadzenStack Gap="0.25rem">
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem" Wrap="FlexWrap.Wrap">
+                <RadzenText TextStyle="TextStyle.H4" TagName="TagName.H1" style="margin:0; font-weight:800;">
+                    @node.Name
+                </RadzenText>
+                <RadzenBadge BadgeStyle="@StatusBadge(node)" Text="@StatusLabel(node)" IsPill="true" />
+            </RadzenStack>
+            <RadzenText TextStyle="TextStyle.Body2" class="soc-muted" style="margin:0;">
+                Khu vực: <strong>@(node.Zone?.Name ?? "-")</strong> •
+                Loại: <strong>@node.Type</strong> •
+                Đích kiểm tra: <code>@endpointText</code>
+            </RadzenText>
+        </RadzenStack>
+
+        <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem" Wrap="FlexWrap.Wrap">
+            <RadzenButton Text="Kiểm tra ngay" Icon="refresh" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                          IsBusy="_probing" Click="ProbeNowAsync" />
+            <RadzenButton Text="Danh sách thiết bị" Icon="arrow_back" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
+                          Click="@(() => Nav.NavigateTo("/Nodes"))" />
+        </RadzenStack>
+    </RadzenStack>
+
+    <!-- KPI ROW -->
+    <RadzenRow Gap="1rem" class="rz-mb-4">
+        <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+            <div class="soc-bento-kpi soc-kpi-teal">
+                <div class="soc-kpi-title">Tỷ lệ Uptime (@_vm.TotalChecks mẫu gần nhất)</div>
+                <div class="soc-kpi-num" style="color:@(_vm.UptimePercent >= 95 ? "#2dd4bf" : _vm.UptimePercent >= 70 ? "#fbbf24" : "#fb7185");">
+                    @_vm.UptimePercent%
+                </div>
+                <div class="soc-muted rz-mt-2">Phản hồi: @_vm.ReachableChecks / @_vm.TotalChecks lượt</div>
+            </div>
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+            <div class="soc-bento-kpi soc-kpi-cyan">
+                <div class="soc-kpi-title">Độ trễ TB (Min / Max)</div>
+                <div class="soc-kpi-num" style="color:#38bdf8;">@_vm.AvgLatencyMs <span style="font-size:15px;">ms</span></div>
+                <div class="soc-muted rz-mt-2">Min @_vm.MinLatencyMs ms • Max @_vm.MaxLatencyMs ms</div>
+            </div>
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+            <div class="soc-bento-kpi soc-kpi-violet">
+                <div class="soc-kpi-title">Độ dao động (Jitter)</div>
+                <div class="soc-kpi-num" style="color:#c4b5fd;">@_vm.JitterMs <span style="font-size:15px;">ms</span></div>
+                <div class="soc-muted rz-mt-2">Độ ổn định đường truyền thời gian thực</div>
+            </div>
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+            <div class="soc-bento-kpi @(_vm.PacketLossPercent == 0 ? "soc-kpi-teal" : "soc-kpi-rose")">
+                <div class="soc-kpi-title">Tỷ lệ Mất gói / Lỗi</div>
+                <div class="soc-kpi-num" style="color:@(_vm.PacketLossPercent == 0 ? "#2dd4bf" : "#fb7185");">
+                    @_vm.PacketLossPercent%
+                </div>
+                <div class="soc-muted rz-mt-2">Timeout / Không thể kết nối</div>
+            </div>
+        </RadzenColumn>
+    </RadzenRow>
+
+    <!-- ROW 2: GLOWING WAVE LATENCY CHART (8 COLS) + PROFILE & TOPOLOGY TREE (4 COLS) -->
+    <RadzenRow Gap="1rem" class="rz-mb-4">
+        <RadzenColumn Size="12" SizeLG="8">
+            <RadzenCard style="height:100%;">
+                <div class="soc-panel-header">
+                    <span class="soc-panel-title">
+                        <RadzenIcon Icon="waves" style="font-size:18px; color:#2dd4bf;" />
+                        <span>Biểu đồ Sóng Độ trễ Riêng (30 lần đo gần nhất)</span>
+                    </span>
+                    <span class="soc-muted">Đơn vị: ms (chỉ vẽ lượt phản hồi thành công)</span>
+                </div>
+
+                @if (_chartPoints.Count == 0)
+                {
+                    <div class="soc-muted" style="padding:2rem 0;">Chưa có mẫu đo thành công để vẽ biểu đồ.</div>
+                }
+                else
+                {
+                    <div class="soc-m4-chart soc-wave-stage">
+                        <svg width="0" height="0" style="position:absolute; pointer-events:none;" aria-hidden="true">
+                            <defs>
+                                <linearGradient id="nodeDetailWaveGrad" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%" stop-color="#14b8a6" stop-opacity="0.40" />
+                                    <stop offset="60%" stop-color="#38bdf8" stop-opacity="0.11" />
+                                    <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.00" />
+                                </linearGradient>
+                            </defs>
+                        </svg>
+                        <RadzenChart style="height:260px;">
+                            <RadzenAreaSeries Smooth="true" Data="@_chartPoints" CategoryProperty="Time" ValueProperty="LatencyMs"
+                                              Title="Độ trễ (ms)" Stroke="#2dd4bf" Fill="url(#nodeDetailWaveGrad)" StrokeWidth="2.8">
+                                <RadzenMarkers MarkerType="MarkerType.None" />
+                            </RadzenAreaSeries>
+                            <RadzenCategoryAxis Padding="14" Formatter="@FormatNodeTimeAxis" />
+                            <RadzenValueAxis Min="0" FormatString="{0:0.#} ms">
+                                <RadzenGridLines Visible="true" />
+                            </RadzenValueAxis>
+                            <RadzenLegend Visible="false" />
+                        </RadzenChart>
+                    </div>
+                }
+            </RadzenCard>
+        </RadzenColumn>
+
+        <RadzenColumn Size="12" SizeLG="4">
+            <RadzenCard style="height:100%;">
+                <div class="soc-panel-header">
+                    <span class="soc-panel-title">
+                        <RadzenIcon Icon="account_tree" style="font-size:18px; color:#a78bfa;" />
+                        <span>Hồ sơ Kỹ thuật &amp; Cây Topo</span>
+                    </span>
+                </div>
+
+                <RadzenStack Gap="0.65rem" style="font-size:13px;">
+                    <div class="soc-mini-pill teal">
+                        <span>Khu vực (Zone)</span>
+                        <strong>@(node.Zone?.Name ?? "-")</strong>
+                    </div>
+                    <div class="soc-mini-pill">
+                        <span>Tòa nhà / VLAN</span>
+                        <strong>@(string.IsNullOrWhiteSpace(node.BuildingLocation) ? "Chưa gán vị trí" : node.BuildingLocation)@(node.VlanId.HasValue ? $" • VLAN {node.VlanId}" : "")</strong>
+                    </div>
+                    <div class="soc-mini-pill violet">
+                        <span>Loại thiết bị</span>
+                        <strong>@node.Type</strong>
+                    </div>
+                    <div class="soc-mini-pill">
+                        <span>Đích kiểm tra</span>
+                        <code style="color:#7dd3fc;">@endpointText</code>
+                    </div>
+                    <div class="soc-mini-pill">
+                        <span>Giám sát tự động</span>
+                        <strong style="color:@(node.IsEnabled ? "#2dd4bf" : "#94a3b8");">@(node.IsEnabled ? "Đang bật" : "Đang tạm tắt")</strong>
+                    </div>
+
+                    <div style="margin-top:4px; padding-top:10px; border-top:1px solid rgba(148,163,184,0.14);">
+                        <div class="soc-muted rz-mb-1" style="font-weight:700;">Quan hệ Root-Cause (Cha – Con):</div>
+                        @if (node.ParentNode != null)
+                        {
+                            <div class="rz-mb-2">
+                                <span class="soc-muted">Nút cha: </span>
+                                <a href="/Nodes/Details/@node.ParentNode.Id" style="color:#2dd4bf; font-weight:700; text-decoration:none;">
+                                    @node.ParentNode.Name →
+                                </a>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="soc-muted rz-mb-2">Đây là <strong>Nút gốc (Root)</strong>, không phụ thuộc nút cha.</div>
+                        }
+
+                        @if (node.ChildNodes.Count > 0)
+                        {
+                            <div class="soc-muted rz-mb-1">Thiết bị phụ thuộc (@node.ChildNodes.Count):</div>
+                            <div style="display:flex; flex-wrap:wrap; gap:5px;">
+                                @foreach (var child in node.ChildNodes)
+                                {
+                                    <a href="/Nodes/Details/@child.Id" style="text-decoration:none;">
+                                        <RadzenBadge BadgeStyle="BadgeStyle.Info" Text="@child.Name" IsPill="true" />
+                                    </a>
+                                }
+                            </div>
+                        }
+                    </div>
+                </RadzenStack>
+            </RadzenCard>
+        </RadzenColumn>
+    </RadzenRow>
+
+    <!-- ROW 3: COMPACT TABBED LOGS (INCIDENTS + 25 METRICS) -->
+    <RadzenTabs RenderMode="TabRenderMode.Client">
+        <Tabs>
+            <RadzenTabsItem Text="@($"1. Lịch sử Sự cố Thiết bị ({_vm.RecentAlerts.Count})")" Icon="notifications_active">
+                <RadzenCard class="rz-mt-3">
+                    <RadzenDataGrid Data="@_vm.RecentAlerts" TItem="IncidentAlert" AllowSorting="true" AllowPaging="true" PageSize="8"
+                                    Density="Density.Compact" EmptyText="Thiết bị này chưa ghi nhận sự cố nào.">
+                        <Columns>
+                            <RadzenDataGridColumn Property="CreatedAt" Title="Thời gian (VN)" Width="145px">
+                                <Template Context="a">@VietnamTimeHelper.Format(a.CreatedAt)</Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn Property="Severity" Title="Mức độ" Width="105px">
+                                <Template Context="a">
+                                    <RadzenBadge BadgeStyle="@AlertBadge(a.Severity)" Text="@a.Severity.ToString()" IsPill="true" />
+                                </Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn Property="Title" Title="Tiêu đề sự cố" Width="250px">
+                                <Template Context="a"><strong>@a.Title</strong></Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn Title="Phân tích & Gợi ý" Sortable="false">
+                                <Template Context="a">
+                                    <div style="white-space:normal;">@a.RootCauseHint</div>
+                                    <div class="soc-muted" style="white-space:normal;">Gợi ý: @a.SuggestedAction</div>
+                                </Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn Property="IsResolved" Title="Trạng thái" Width="130px">
+                                <Template Context="a">
+                                    <RadzenBadge BadgeStyle="@(a.IsResolved ? BadgeStyle.Success : BadgeStyle.Danger)"
+                                                 Text="@(a.IsResolved ? "Đã khắc phục" : "Đang mở")" IsPill="true" />
+                                </Template>
+                            </RadzenDataGridColumn>
+                        </Columns>
+                    </RadzenDataGrid>
+                </RadzenCard>
+            </RadzenTabsItem>
+
+            <RadzenTabsItem Text="@($"2. Nhật ký {_vm.RecentMetrics.Count} Chu kỳ Đo Gần nhất")" Icon="timeline">
+                <RadzenCard class="rz-mt-3">
+                    <RadzenDataGrid Data="@_vm.RecentMetrics" TItem="MetricRecord" AllowSorting="true" AllowPaging="true" PageSize="10"
+                                    Density="Density.Compact" EmptyText="Chưa có dữ liệu đo kiểm nào cho thiết bị này.">
+                        <Columns>
+                            <RadzenDataGridColumn Property="CheckedAt" Title="Thời gian (VN)" Width="155px">
+                                <Template Context="m">@VietnamTimeHelper.Format(m.CheckedAt)</Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn Property="IsReachable" Title="Kết nối" Width="125px">
+                                <Template Context="m">
+                                    <RadzenBadge BadgeStyle="@(m.IsReachable ? BadgeStyle.Success : BadgeStyle.Danger)"
+                                                 Text="@(m.IsReachable ? "Thành công" : "Thất bại")" IsPill="true" />
+                                </Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn Property="LatencyMs" Title="Độ trễ" Width="110px">
+                                <Template Context="m">@(m.IsReachable ? $"{m.LatencyMs} ms" : "-")</Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn Property="StatusMessage" Title="Thông điệp chi tiết">
+                                <Template Context="m"><code>@m.StatusMessage</code></Template>
+                            </RadzenDataGridColumn>
+                        </Columns>
+                    </RadzenDataGrid>
+                </RadzenCard>
+            </RadzenTabsItem>
+        </Tabs>
+    </RadzenTabs>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private sealed record LatencyPoint(string Time, double LatencyMs);
+
+    private bool _loading = true;
+    private bool _probing;
+    private NodeDetailsViewModel? _vm;
+    private List<LatencyPoint> _chartPoints = new();
+
+    private string FormatNodeTimeAxis(object value)
+    {
+        var label = value?.ToString() ?? string.Empty;
+        if (_chartPoints.Count <= 6) return label;
+        var idx = _chartPoints.FindIndex(p => p.Time == label);
+        if (idx < 0) return string.Empty;
+        var step = Math.Max(1, (int)Math.Ceiling(_chartPoints.Count / 6.0));
+        return (idx == 0 || idx == _chartPoints.Count - 1 || idx % step == 0) ? label : string.Empty;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        try
+        {
+            using var scope = ScopeFactory.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+            var node = await db.NetworkNodes
+                .Include(n => n.Zone)
+                .Include(n => n.ParentNode)
+                .Include(n => n.ChildNodes)
+                .FirstOrDefaultAsync(n => n.Id == Id);
+
+            if (node == null)
+            {
+                _vm = null;
+                _chartPoints = new();
+                return;
+            }
+
+            var recentSampleDesc = await db.MetricRecords
+                .Where(m => m.NodeId == Id)
+                .OrderByDescending(m => m.CheckedAt)
+                .Take(100)
+                .ToListAsync();
+
+            var totalChecks = recentSampleDesc.Count;
+            var reachableList = recentSampleDesc
+                .Where(m => m.IsReachable)
+                .OrderBy(m => m.CheckedAt)
+                .ToList();
+
+            var reachableCount = reachableList.Count;
+            var uptimePct = totalChecks > 0 ? Math.Round(100.0 * reachableCount / totalChecks, 1) : 0;
+            var packetLossPct = totalChecks > 0 ? Math.Round(100.0 * (totalChecks - reachableCount) / totalChecks, 1) : 0;
+
+            double minMs = 0, avgMs = 0, maxMs = 0, jitterMs = 0;
+            if (reachableCount > 0)
+            {
+                minMs = Math.Round(reachableList.Min(m => m.LatencyMs), 1);
+                avgMs = Math.Round(reachableList.Average(m => m.LatencyMs), 1);
+                maxMs = Math.Round(reachableList.Max(m => m.LatencyMs), 1);
+
+                if (reachableCount > 1)
+                {
+                    var diffs = new List<double>(reachableCount - 1);
+                    for (var i = 1; i < reachableList.Count; i++)
+                    {
+                        diffs.Add(Math.Abs(reachableList[i].LatencyMs - reachableList[i - 1].LatencyMs));
+                    }
+                    jitterMs = Math.Round(diffs.Average(), 1);
+                }
+            }
+
+            var chartMetrics = recentSampleDesc
+                .Take(30)
+                .OrderBy(m => m.CheckedAt)
+                .Where(m => m.IsReachable)
+                .ToList();
+
+            _chartPoints = chartMetrics
+                .Select(m => new LatencyPoint(VietnamTimeHelper.Format(m.CheckedAt, "HH:mm:ss"), m.LatencyMs))
+                .ToList();
+
+            var recentAlerts = await db.IncidentAlerts
+                .Where(a => a.NodeId == Id)
+                .OrderByDescending(a => a.CreatedAt)
+                .Take(15)
+                .ToListAsync();
+
+            _vm = new NodeDetailsViewModel
+            {
+                Node = node,
+                TotalChecks = totalChecks,
+                ReachableChecks = reachableCount,
+                UptimePercent = uptimePct,
+                PacketLossPercent = packetLossPct,
+                MinLatencyMs = minMs,
+                AvgLatencyMs = avgMs,
+                MaxLatencyMs = maxMs,
+                JitterMs = jitterMs,
+                RecentMetrics = recentSampleDesc.Take(25).ToList(),
+                RecentAlerts = recentAlerts
+            };
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task ProbeNowAsync()
+    {
+        _probing = true;
+        try
+        {
+            using var scope = ScopeFactory.CreateScope();
+            var cycle = scope.ServiceProvider.GetRequiredService<MonitoringCycleService>();
+            await cycle.ExecuteCycleAsync();
+            await LoadAsync();
+            NotificationService.Notify(NotificationSeverity.Success, "Đã đo kiểm tra mới nhất", "Hồ sơ chi tiết thiết bị đã được cập nhật.");
+        }
+        finally
+        {
+            _probing = false;
+        }
+    }
+
+    private static BadgeStyle StatusBadge(NetworkNode node) => !node.IsEnabled ? BadgeStyle.Light : node.Status switch
+    {
+        NodeStatus.Online => BadgeStyle.Success,
+        NodeStatus.Warning => BadgeStyle.Warning,
+        NodeStatus.Offline => BadgeStyle.Danger,
+        _ => BadgeStyle.Light
+    };
+
+    private static string StatusLabel(NetworkNode node) => !node.IsEnabled ? "Tạm tắt" : node.Status switch
+    {
+        NodeStatus.Online => "Hoạt động",
+        NodeStatus.Warning => "Cảnh báo / Trễ cao",
+        NodeStatus.Offline => "Mất kết nối",
+        _ => "Chưa kiểm tra"
+    };
+
+    private static BadgeStyle AlertBadge(AlertSeverity sev) => sev switch
+    {
+        AlertSeverity.Critical => BadgeStyle.Danger,
+        AlertSeverity.Warning => BadgeStyle.Warning,
+        _ => BadgeStyle.Info
+    };
+}

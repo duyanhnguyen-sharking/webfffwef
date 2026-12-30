@@ -1,0 +1,303 @@
+@page "/PacketAnalyzer"
+@page "/PacketAnalyzer/Index"
+@inject PacketAnalyzerService PcapService
+@inject TelegramAlertService TelegramService
+@inject NotificationService NotificationService
+@inject IJSRuntime Js
+
+<PageTitle>Phân tích Gói tin (.pcap) — SchoolNetMonitor</PageTitle>
+
+<RadzenStack Gap="0.2rem" class="rz-mb-4">
+    <RadzenText TextStyle="TextStyle.H4" TagName="TagName.H1" style="margin:0; font-weight:800;">
+        Phân tích Gói tin Sâu — .pcap / Wireshark DPI
+    </RadzenText>
+    <RadzenText TextStyle="TextStyle.Body2" class="soc-muted" style="margin:0;">
+        Giải mã nhị phân .pcap &amp; .pcapng thuần .NET 8: DNS, HTTPS TLS SNI, HTTP Headers, ARP Spoofing, Port Scan, Flow 5-Tuple &amp; Bắt gói tin trực tiếp Windows.
+    </RadzenText>
+</RadzenStack>
+
+<RadzenTabs RenderMode="TabRenderMode.Client">
+    <Tabs>
+        <RadzenTabsItem Text="1. Nạp tệp .pcap / .pcapng" Icon="upload_file">
+            <RadzenRow Gap="1rem" class="rz-mt-3 rz-mb-4">
+                <RadzenColumn Size="12" SizeLG="6">
+                    <RadzenCard style="height:100%; display:flex; flex-direction:column; justify-content:space-between;">
+                        <div>
+                            <RadzenText TextStyle="TextStyle.Subtitle1" style="margin:0 0 8px; font-weight:700;">Tải lên tệp Capture (.pcap / .pcapng / .cap)</RadzenText>
+                            <div class="soc-muted rz-mb-3">Tối đa 50 MB / 100.000 gói tin — chọn tệp sẽ tự động giải mã nhị phân ngay.</div>
+                            <div class="soc-dropzone rz-mb-3">
+                                <InputFile OnChange="HandleUploadAsync" accept=".pcap,.pcapng,.cap" style="width:100%; color:#e2e8f0;" />
+                                <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                                    <span class="soc-cat-tag teal">DNS</span>
+                                    <span class="soc-cat-tag violet">HTTPS TLS SNI</span>
+                                    <span class="soc-cat-tag">HTTP Headers</span>
+                                    <span class="soc-cat-tag amber">ARP / Port Scan</span>
+                                </div>
+                            </div>
+                        </div>
+                        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem">
+                            <RadzenSwitch @bind-Value="_sendTelegram" />
+                            <span style="font-size:12.5px;">Gửi cảnh báo Telegram nếu có bất thường DPI</span>
+                        </RadzenStack>
+                    </RadzenCard>
+                </RadzenColumn>
+
+                <RadzenColumn Size="12" SizeLG="6">
+                    <RadzenCard style="height:100%;">
+                        <RadzenText TextStyle="TextStyle.Subtitle1" style="margin:0 0 8px; font-weight:700;">Đọc trực tiếp tệp trên máy</RadzenText>
+                        <RadzenFormField Text="@($"Tệp đã lưu trong App_Data\\captures ({_discovered.Count})")" style="width:100%;" class="rz-mb-2">
+                            <RadzenDropDown TValue="string" Data="@_discovered" TextProperty="Label" ValueProperty="FilePath"
+                                            Change="@(v => { if (v is string s) _localPath = s; })" Placeholder="-- Chọn tệp --" style="width:100%;" />
+                        </RadzenFormField>
+                        <RadzenFormField Text="Đường dẫn tệp .pcap / .pcapng" style="width:100%;" class="rz-mb-3">
+                            <RadzenTextBox @bind-Value="_localPath" Placeholder="VD: C:\Users\...\dns.cap" style="width:100%;" />
+                        </RadzenFormField>
+                        <RadzenButton Text="Phân tích tệp trên máy" Icon="search" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                                      IsBusy="_busy" Click="AnalyzeLocalAsync" />
+                    </RadzenCard>
+                </RadzenColumn>
+            </RadzenRow>
+        </RadzenTabsItem>
+
+        <RadzenTabsItem Text="2. Bắt gói tin Trực tiếp (Windows Raw Socket)" Icon="sensors">
+            <RadzenCard class="rz-mt-3 rz-mb-4">
+                <div class="soc-muted rz-mb-3">
+                    Đọc gói tin IPv4 thật bằng <code>IOControlCode.ReceiveAll</code> (yêu cầu mở Visual Studio bằng <strong>Run as administrator</strong>).
+                </div>
+                <RadzenRow Gap="1rem" AlignItems="AlignItems.End" class="rz-mb-3">
+                    <RadzenColumn Size="12" SizeMD="6">
+                        <RadzenFormField Text="Card mạng IPv4" style="width:100%;">
+                            <RadzenDropDown @bind-Value="_captureIp" Data="@_adapters" TextProperty="Description" ValueProperty="IpAddress" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                    <RadzenColumn Size="12" SizeMD="3">
+                        <RadzenFormField Text="Thời gian bắt (2–15 giây)" style="width:100%;">
+                            <RadzenNumeric @bind-Value="_captureSeconds" Min="2" Max="15" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                    <RadzenColumn Size="12" SizeMD="3">
+                        <RadzenButton Text="Bắt gói tin ngay" Icon="podcasts" ButtonStyle="ButtonStyle.Primary" IsBusy="_busy" Click="CaptureLiveAsync" style="width:100%;" />
+                    </RadzenColumn>
+                </RadzenRow>
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem">
+                    <RadzenSwitch @bind-Value="_savePcap" />
+                    <span style="font-size:12.5px;">Lưu thành tệp <code>.pcap</code> chuẩn Wireshark trong <code>App_Data\captures</code></span>
+                </RadzenStack>
+            </RadzenCard>
+        </RadzenTabsItem>
+    </Tabs>
+</RadzenTabs>
+
+@if (_report != null)
+{
+    @if (!string.IsNullOrEmpty(_report.ErrorMessage))
+    {
+        <RadzenAlert AlertStyle="AlertStyle.Danger" class="rz-mt-3">@_report.ErrorMessage</RadzenAlert>
+    }
+    else
+    {
+        <RadzenCard class="rz-mt-3">
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Wrap="FlexWrap.Wrap" Gap="0.5rem" class="rz-mb-3">
+                <div>
+                    <RadzenText TextStyle="TextStyle.Subtitle1" style="margin:0; font-weight:700;">Kết quả Giải mã: <code>@_report.SourceLabel</code></RadzenText>
+                    <div class="soc-muted">Định dạng: <strong>@_report.CaptureFormat</strong> • @_report.AnalyzedAtVn • @_report.AnalysisDurationMs ms</div>
+                </div>
+                <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem">
+                    <RadzenButton Text="Xuất CSV Flows" Icon="download" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Secondary" Click="ExportCsvAsync" />
+                    <RadzenButton Text="Gửi Telegram" Icon="send" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Info" Click="SendTelegramAsync" />
+                </RadzenStack>
+            </RadzenStack>
+
+            <RadzenRow Gap="1rem" class="rz-mb-4">
+                <RadzenColumn Size="6" SizeLG="3">
+                    <div class="soc-bento-kpi soc-kpi-cyan">
+                        <div class="soc-kpi-title">Tổng Gói tin Giải mã</div>
+                        <div class="soc-kpi-num">@_report.TotalPackets</div>
+                        <div class="soc-muted rz-mt-2">@(_report.TotalBytes / 1024.0 > 1 ? $"{_report.TotalBytes / 1024.0:0.0} KB" : $"{_report.TotalBytes} B")</div>
+                    </div>
+                </RadzenColumn>
+                <RadzenColumn Size="6" SizeLG="3">
+                    <div class="soc-bento-kpi soc-kpi-teal">
+                        <div class="soc-kpi-title">Thời lượng &amp; Băng thông</div>
+                        <div class="soc-kpi-num">@_report.CaptureDurationSeconds <span style="font-size:15px;">s</span></div>
+                        <div class="soc-muted rz-mt-2">@_report.AverageMbps Mbps • @_report.PacketsPerSecond pkt/s</div>
+                    </div>
+                </RadzenColumn>
+                <RadzenColumn Size="6" SizeLG="3">
+                    <div class="soc-bento-kpi soc-kpi-violet">
+                        <div class="soc-kpi-title">Luồng 5-Tuple &amp; Tên miền</div>
+                        <div class="soc-kpi-num">@_report.UniqueFlowsCount</div>
+                        <div class="soc-muted rz-mt-2">@_report.ExtractedDomains.Count tên miền DNS / TLS SNI</div>
+                    </div>
+                </RadzenColumn>
+                <RadzenColumn Size="6" SizeLG="3">
+                    <div class="soc-bento-kpi @(_report.CriticalAlertsCount > 0 ? "soc-kpi-rose" : "soc-kpi-coral")">
+                        <div class="soc-kpi-title">Cảnh báo DPI</div>
+                        <div class="soc-kpi-num" style="font-size:23px;"><span style="color:#fb7185;">@_report.CriticalAlertsCount</span> Crit / <span style="color:#fbbf24;">@_report.WarningAlertsCount</span> Warn</div>
+                        <div class="soc-muted rz-mt-2">Tổng cộng @_report.Findings.Count phát hiện bất thường</div>
+                    </div>
+                </RadzenColumn>
+            </RadzenRow>
+
+            @if (_report.Findings.Count > 0)
+            {
+                <RadzenText TextStyle="TextStyle.Subtitle2" style="margin:0 0 8px; font-weight:700;">Cảnh báo An ninh Mạng từ Gói tin (@_report.Findings.Count)</RadzenText>
+                <RadzenDataGrid Data="@_report.Findings" TItem="PacketAnomalyFinding" Density="Density.Compact" class="rz-mb-4">
+                    <Columns>
+                        <RadzenDataGridColumn Property="RuleId" Title="Mã luật" Width="100px">
+                            <Template Context="f"><RadzenBadge BadgeStyle="@(f.Severity == "Critical" ? BadgeStyle.Danger : BadgeStyle.Warning)" Text="@f.RuleId" IsPill="true" /></Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="Title" Title="Cảnh báo" Width="230px" />
+                        <RadzenDataGridColumn Property="SourceIp" Title="Nguồn → Đích" Width="240px">
+                            <Template Context="f"><code>@f.SourceIp</code><div class="soc-muted" style="white-space:normal;">→ @f.TargetInfo</div></Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="Evidence" Title="Bằng chứng & Khuyến nghị">
+                            <Template Context="f"><div style="white-space:normal;">@f.Evidence</div><div class="soc-muted" style="white-space:normal;">@f.Recommendation</div></Template>
+                        </RadzenDataGridColumn>
+                    </Columns>
+                </RadzenDataGrid>
+            }
+
+            <RadzenRow Gap="1rem">
+                <RadzenColumn Size="12" SizeLG="8">
+                    <div class="soc-panel-header">
+                        <span class="soc-panel-title">
+                            <RadzenIcon Icon="swap_horiz" style="font-size:18px; color:#38bdf8;" />
+                            <span>Top Luồng Kết nối 5-Tuple (@_report.TopFlows.Count)</span>
+                        </span>
+                    </div>
+                    <RadzenDataGrid Data="@_report.TopFlows" TItem="PacketFlowSummary" AllowSorting="true" AllowPaging="true" PageSize="10" Density="Density.Compact">
+                        <Columns>
+                            <RadzenDataGridColumn Property="Protocol" Title="Giao thức" Width="115px">
+                                <Template Context="fl"><code>@(string.IsNullOrEmpty(fl.AppProtocol) ? fl.Protocol : $"{fl.Protocol}/{fl.AppProtocol}")</code></Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn Property="SrcIp" Title="Nguồn" Width="165px">
+                                <Template Context="fl"><code>@fl.SrcIp@(fl.SrcPort.HasValue ? ":" + fl.SrcPort : "")</code></Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn Property="DstIp" Title="Đích" Width="165px">
+                                <Template Context="fl"><code>@fl.DstIp@(fl.DstPort.HasValue ? ":" + fl.DstPort : "")</code></Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn Property="DomainOrSni" Title="Tên miền / SNI" />
+                            <RadzenDataGridColumn Property="PacketCount" Title="Gói" Width="75px" />
+                            <RadzenDataGridColumn Property="TotalBytes" Title="Bytes" Width="88px" />
+                        </Columns>
+                    </RadzenDataGrid>
+                </RadzenColumn>
+
+                <RadzenColumn Size="12" SizeLG="4">
+                    <div class="soc-panel-header">
+                        <span class="soc-panel-title">
+                            <RadzenIcon Icon="language" style="font-size:18px; color:#2dd4bf;" />
+                            <span>Tên miền DNS &amp; TLS SNI (@_report.ExtractedDomains.Count)</span>
+                        </span>
+                    </div>
+                    @if (_report.ExtractedDomains.Count == 0)
+                    {
+                        <div class="soc-muted">Không tìm thấy tên miền DNS/SNI trong gói tin.</div>
+                    }
+                    else
+                    {
+                        <RadzenTextBox @bind-Value="_domainFilter" Placeholder="Lọc nhanh tên miền..." style="width:100%;" class="rz-mb-2" />
+                        <div style="max-height:360px; overflow-y:auto; display:flex; flex-wrap:wrap; gap:6px; align-content:flex-start;">
+                            @foreach (var d in FilteredExtractedDomains)
+                            {
+                                <span class="soc-cat-tag teal" style="font-size:11.5px; padding:3px 9px;">@d</span>
+                            }
+                        </div>
+                    }
+                </RadzenColumn>
+            </RadzenRow>
+        </RadzenCard>
+    }
+}
+
+@code {
+    private List<DiscoveredCaptureFile> _discovered = new();
+    private List<LiveCaptureAdapterOption> _adapters = new();
+    private string _localPath = string.Empty;
+    private string _captureIp = string.Empty;
+    private string _domainFilter = string.Empty;
+    private int _captureSeconds = 5;
+
+    private IEnumerable<string> FilteredExtractedDomains =>
+        _report == null ? Enumerable.Empty<string>() :
+        string.IsNullOrWhiteSpace(_domainFilter)
+            ? _report.ExtractedDomains
+            : _report.ExtractedDomains.Where(d => d.Contains(_domainFilter.Trim(), StringComparison.OrdinalIgnoreCase));
+    private bool _savePcap = true;
+    private bool _sendTelegram;
+    private bool _busy;
+    private PacketAnalysisReport? _report;
+
+    protected override void OnInitialized()
+    {
+        _discovered = PcapService.DiscoverLocalCaptureFiles();
+        _adapters = PcapService.GetCaptureAdapters();
+        _captureIp = _adapters.FirstOrDefault()?.IpAddress ?? string.Empty;
+    }
+
+    private async Task HandleUploadAsync(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        if (file == null) return;
+        _busy = true;
+        try
+        {
+            await using var rawStream = file.OpenReadStream(maxAllowedSize: 52_428_800);
+            using var ms = new MemoryStream();
+            await rawStream.CopyToAsync(ms);
+            ms.Position = 0;
+            _report = await PcapService.AnalyzeUploadedFileAsync(ms, file.Name);
+            NotificationService.Notify(NotificationSeverity.Success, "Giải mã xong", $"Đã phân tích {_report.TotalPackets} gói tin từ {file.Name}.");
+            if (_sendTelegram && string.IsNullOrEmpty(_report.ErrorMessage) && _report.Findings.Count > 0)
+            {
+                await SendTelegramAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(NotificationSeverity.Error, "Lỗi đọc tệp .pcap", ex.Message);
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task AnalyzeLocalAsync()
+    {
+        _busy = true;
+        try
+        {
+            _report = await PcapService.AnalyzeLocalFileAsync(_localPath);
+            if (_sendTelegram && string.IsNullOrEmpty(_report.ErrorMessage) && _report.Findings.Count > 0)
+            {
+                await SendTelegramAsync();
+            }
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task CaptureLiveAsync()
+    {
+        _busy = true;
+        try
+        {
+            _report = await PcapService.CaptureLiveWindowsPacketsAsync(_captureIp, _captureSeconds, _savePcap);
+            _discovered = PcapService.DiscoverLocalCaptureFiles();
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task ExportCsvAsync()
+    {
+        if (_report == null) return;
+        var bytes = PcapService.BuildCsvReportBytes(_report);
+        var name = $"schoolnet-pcap-flows-{VietnamTimeHelper.Format(DateTime.UtcNow, "yyyyMMdd-HHmmss")}.csv";
+        await Js.InvokeVoidAsync("schoolNetHelpers.downloadBytes", name, "text/csv;charset=utf-8", Convert.ToBase64String(bytes));
+    }
+
+    private async Task SendTelegramAsync()
+    {
+        if (_report == null) return;
+        var (ok, msg) = await TelegramService.NotifyPacketFindingsAsync(_report);
+        NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Error, "Telegram DPI", msg);
+    }
+}

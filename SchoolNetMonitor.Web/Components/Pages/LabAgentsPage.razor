@@ -1,0 +1,362 @@
+@page "/LabAgents"
+@page "/LabAgents/Index"
+@implements IDisposable
+@inject LabAgentService AgentService
+@inject RealNetworkInspectorService Inspector
+@inject NotificationService NotificationService
+@inject NavigationManager Nav
+
+<PageTitle>Giám sát Máy trạm Phòng thi (LabAgent) — SchoolNetMonitor</PageTitle>
+
+<RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Wrap="FlexWrap.Wrap" Gap="1rem" class="rz-mb-4">
+    <RadzenStack Gap="0.2rem">
+        <RadzenText TextStyle="TextStyle.H4" TagName="TagName.H1" style="margin:0; font-weight:800;">
+            Giám sát Tập trung Máy trạm Phòng thi Đa VLAN (LabAgent)
+        </RadzenText>
+        <RadzenText TextStyle="TextStyle.Body2" class="soc-muted" style="margin:0;">
+            Kiến trúc Client–Server thu thập trạng thái cổng USB, chia mạng 4G RNDIS và kiểm soát chống tắt Forward Proxy :8888 từ toàn bộ máy tính học sinh ở nhiều phòng máy / VLAN khác nhau.
+        </RadzenText>
+    </RadzenStack>
+
+    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap">
+        <RadzenBadge BadgeStyle="@(_examEffective ? BadgeStyle.Danger : BadgeStyle.Success)"
+                     Text="@(_examEffective ? "CHẾ ĐỘ PHÒNG THI: NGHIÊM NGẶT" : "Chế độ Phòng Lab Thường")" IsPill="true" />
+        <RadzenButton Text="@(_cfg.ExamStrictMode ? "Tắt Chế độ Thi" : "Bật Chế độ Thi Toàn Phòng Lab")"
+                      Icon="@(_cfg.ExamStrictMode ? "lock_open" : "gpp_bad")"
+                      ButtonStyle="@(_cfg.ExamStrictMode ? ButtonStyle.Secondary : ButtonStyle.Danger)"
+                      Size="ButtonSize.Small" Click="ToggleExamMode" />
+        <a href="/api/agent/script" target="_blank" style="text-decoration:none;">
+            <RadzenButton Text="Tải Script LabAgent (.ps1)" Icon="download" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" />
+        </a>
+    </RadzenStack>
+</RadzenStack>
+
+@{
+    var onlineSafe = _workstations.Count(w => w.Status == "Online");
+    var violations = _workstations.Count(w => w.Status == "Violation");
+    var offline = _workstations.Count(w => w.Status == "Offline");
+}
+<RadzenRow Gap="1rem" class="rz-mb-4">
+    <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+        <div class="soc-bento-kpi soc-kpi-cyan">
+            <div class="soc-kpi-title">Tổng Máy Trạm Kết Nối</div>
+            <div class="soc-kpi-num">@_workstations.Count <span style="font-size:15px; color:#94a3b8;">máy</span></div>
+            <div class="soc-muted rz-mt-2">Tại @_workstations.Select(w => w.LabRoom).Distinct().Count() phòng máy / VLAN</div>
+        </div>
+    </RadzenColumn>
+    <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+        <div class="soc-bento-kpi soc-kpi-teal">
+            <div class="soc-kpi-title">Máy Hợp Lệ (An Toàn)</div>
+            <div class="soc-kpi-num" style="color:#2dd4bf;">@onlineSafe</div>
+            <div class="soc-muted rz-mt-2">Không USB lạ • Proxy đúng quy định</div>
+        </div>
+    </RadzenColumn>
+    <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+        <div class="soc-bento-kpi @(violations > 0 ? "soc-kpi-rose" : "soc-kpi-teal")">
+            <div class="soc-kpi-title">Máy Vi Phạm Quy Chế</div>
+            <div class="soc-kpi-num" style="color:@(violations > 0 ? "#fb7185" : "#2dd4bf");">@violations</div>
+            <div class="soc-muted rz-mt-2">Cắm USB / Cáp 4G / Tự tắt Proxy :@_cfg.ExpectedProxyPort</div>
+        </div>
+    </RadzenColumn>
+    <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+        <div class="soc-bento-kpi soc-kpi-violet">
+            <div class="soc-kpi-title">Mất Tín Hiệu Heartbeat</div>
+            <div class="soc-kpi-num" style="color:#c4b5fd;">@offline</div>
+            <div class="soc-muted rz-mt-2">Quá @_cfg.HeartbeatTimeoutSeconds giây chưa gửi gói tin</div>
+        </div>
+    </RadzenColumn>
+</RadzenRow>
+
+<!-- QUICK DEMO SIMULATOR & DEPLOYMENT GUIDE -->
+<RadzenCard class="rz-mb-4">
+    <div class="soc-panel-header">
+        <span class="soc-panel-title">
+            <RadzenIcon Icon="science" style="font-size:18px; color:#2dd4bf;" />
+            <span>Kiểm thử Nhanh Luồng Tín hiệu Máy Phòng Thi &amp; Hướng dẫn Triển khai Agent</span>
+        </span>
+        @if (_workstations.Count > 0)
+        {
+            <RadzenButton Text="Dọn danh sách mẫu" Icon="delete_sweep" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Click="ClearAll" />
+        }
+    </div>
+
+    <RadzenStack Orientation="Orientation.Horizontal" Wrap="FlexWrap.Wrap" Gap="0.5rem" class="rz-mb-3">
+        <RadzenButton Text="1. Máy PC-01 (VLAN 20 • An toàn + Bật Proxy :8888)" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Success"
+                      Click="@(() => SimulateAgentAsync("safe"))" />
+        <RadzenButton Text="2. Máy PC-15 (VLAN 20 • Cắm trộm USB Kingston 32GB!)" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Danger"
+                      Click="@(() => SimulateAgentAsync("usb"))" />
+        <RadzenButton Text="3. Máy PC-08 (VLAN 20 • Tự tắt Proxy :8888 để lách luật!)" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Warning"
+                      Click="@(() => SimulateAgentAsync("proxy_off"))" />
+        <RadzenButton Text="4. Máy Lab C302-PC04 (VLAN 30 • Cắm cáp 4G RNDIS!)" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Danger"
+                      Click="@(() => SimulateAgentAsync("rndis"))" />
+    </RadzenStack>
+
+    <div style="font-size:12px; color:#cbd5e1; background:#070c1a; border:1px solid rgba(56,189,248,0.22); border-radius:9px; padding:10px 12px; line-height:1.65;">
+        <div><strong>• Lệnh chạy LabAgent thật trên bất kỳ máy Windows phòng Lab nào:</strong></div>
+        <code>powershell -ExecutionPolicy Bypass -File .\SchoolNetLabAgent.ps1 -ServerUrl "@_serverBaseUrl" -ApiKey "@_cfg.SharedApiKey" -LabRoom "Phòng Lab B201" -SeatCode "PC-01" -VlanId 20</code>
+    </div>
+</RadzenCard>
+
+<RadzenTabs RenderMode="TabRenderMode.Client">
+    <Tabs>
+        <RadzenTabsItem Text="@($"1. Sơ đồ Máy trạm Phòng thi ({_workstations.Count})")" Icon="desktop_windows">
+            <RadzenCard class="rz-mt-3">
+                <RadzenDataGrid Data="@_workstations" TItem="LabWorkstationState" AllowSorting="true" AllowPaging="true" PageSize="15"
+                                Density="Density.Compact" EmptyText="Chưa có máy trạm nào gửi tín hiệu. Hãy chạy SchoolNetLabAgent.ps1 trên máy con hoặc bấm các nút Kiểm thử ở trên.">
+                    <Columns>
+                        <RadzenDataGridColumn Property="Status" Title="Trạng thái" Width="130px">
+                            <Template Context="w">
+                                <RadzenBadge BadgeStyle="@(w.Status == "Violation" ? BadgeStyle.Danger : w.Status == "Online" ? BadgeStyle.Success : BadgeStyle.Light)"
+                                             Text="@(w.Status == "Violation" ? "VI PHẠM!" : w.Status == "Online" ? "Hợp lệ" : "Mất tín hiệu")" IsPill="true" />
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="LabRoom" Title="Phòng / VLAN" Width="180px">
+                            <Template Context="w">
+                                <strong>@w.LabRoom</strong>
+                                <div class="soc-muted">@(w.VlanId.HasValue ? $"VLAN {w.VlanId}" : "LAN") • Vị trí: <strong>@w.SeatCode</strong></div>
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="Hostname" Title="Máy trạm / IP / User" Width="205px">
+                            <Template Context="w">
+                                <strong>@w.Hostname</strong> (<code>@w.IpAddress</code>)
+                                <div class="soc-muted">User: @w.OsUser • MAC: <code>@w.MacAddress</code></div>
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="SystemProxyServer" Title="Cấu hình Proxy" Width="175px">
+                            <Template Context="w">
+                                <RadzenBadge BadgeStyle="@(w.SystemProxyEnabled ? BadgeStyle.Info : BadgeStyle.Warning)"
+                                             Text="@(w.SystemProxyEnabled ? w.SystemProxyServer : "ĐANG TẮT (Direct)")" IsPill="true" />
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="RemovableUsbCount" Title="Cổng USB / 4G" Width="175px">
+                            <Template Context="w">
+                                @if (w.UsbRndisDetected)
+                                {
+                                    <span style="color:#fb7185; font-weight:700;">Cáp 4G RNDIS!</span>
+                                }
+                                else if (w.RemovableUsbCount > 0)
+                                {
+                                    <span style="color:#fb923c; font-weight:700;">@w.RemovableUsbCount USB (@w.UsbSummary)</span>
+                                }
+                                else
+                                {
+                                    <span style="color:#2dd4bf;">0 USB rời</span>
+                                }
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="ViolationReason" Title="Chi tiết Cảnh báo / Cập nhật">
+                            <Template Context="w">
+                                @if (!string.IsNullOrEmpty(w.ViolationReason))
+                                {
+                                    <div style="color:#fda4af; font-weight:700; white-space:normal;">@w.ViolationReason</div>
+                                }
+                                else
+                                {
+                                    <span class="soc-muted">Tuân thủ quy chế</span>
+                                }
+                                <div class="soc-muted" style="font-size:11px;">Heartbeat: @w.LastHeartbeatVn</div>
+                            </Template>
+                        </RadzenDataGridColumn>
+                    </Columns>
+                </RadzenDataGrid>
+            </RadzenCard>
+        </RadzenTabsItem>
+
+        <RadzenTabsItem Text="@($"2. Nhật ký Vi phạm & Cấu hình Khóa Agent ({_events.Count})")" Icon="policy">
+            <RadzenCard class="rz-mt-3 rz-mb-4">
+                <RadzenRow Gap="1rem" AlignItems="AlignItems.End">
+                    <RadzenColumn Size="12" SizeMD="4">
+                        <RadzenFormField Text="Khóa Xác thực Agent (X-Agent-Key)" style="width:100%;">
+                            <RadzenTextBox @bind-Value="_cfg.SharedApiKey" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                    <RadzenColumn Size="6" SizeMD="3">
+                        <RadzenFormField Text="Cổng Proxy Bắt buộc" style="width:100%;">
+                            <RadzenTextBox @bind-Value="_cfg.ExpectedProxyPort" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                    <RadzenColumn Size="6" SizeMD="3">
+                        <RadzenFormField Text="Timeout mất tín hiệu (giây)" style="width:100%;">
+                            <RadzenNumeric @bind-Value="_cfg.HeartbeatTimeoutSeconds" Min="15" Max="600" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                    <RadzenColumn Size="12" SizeMD="2">
+                        <RadzenButton Text="Lưu cấu hình" Icon="save" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small" Click="SaveConfig" style="width:100%;" />
+                    </RadzenColumn>
+                </RadzenRow>
+                <RadzenStack Orientation="Orientation.Horizontal" Wrap="FlexWrap.Wrap" Gap="1.25rem" class="rz-mt-3">
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.45rem">
+                        <RadzenSwitch @bind-Value="_cfg.RequireProxyInExamMode" /><span>Bắt lỗi thí sinh tự tắt Proxy :8888 trong giờ thi</span>
+                    </RadzenStack>
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.45rem">
+                        <RadzenSwitch @bind-Value="_cfg.LinkWithProxyExamMode" /><span>Liên động tự bật khi Forward Proxy bật Chế độ Phòng thi</span>
+                    </RadzenStack>
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.45rem">
+                        <RadzenSwitch @bind-Value="_cfg.SyncAlertsToIncidents" /><span>Đồng bộ sang trang Sự cố (/Incidents)</span>
+                    </RadzenStack>
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.45rem">
+                        <RadzenSwitch @bind-Value="_cfg.NotifyTelegram" /><span>Bắn cảnh báo Telegram cho Giám thị</span>
+                    </RadzenStack>
+                </RadzenStack>
+            </RadzenCard>
+
+            <RadzenCard>
+                <RadzenDataGrid Data="@_events" TItem="LabAgentEventItem" AllowPaging="true" PageSize="10" Density="Density.Compact"
+                                EmptyText="Chưa có nhật ký vi phạm nào từ các máy phòng thi.">
+                    <Columns>
+                        <RadzenDataGridColumn Property="TimestampVn" Title="Thời gian" Width="145px" />
+                        <RadzenDataGridColumn Property="LabRoom" Title="Phòng thi" Width="150px" />
+                        <RadzenDataGridColumn Property="WorkstationLabel" Title="Máy trạm" Width="210px" />
+                        <RadzenDataGridColumn Property="Title" Title="Nội dung">
+                            <Template Context="e">
+                                <strong>@e.Title</strong>
+                                <div class="soc-muted">@e.Details</div>
+                            </Template>
+                        </RadzenDataGridColumn>
+                    </Columns>
+                </RadzenDataGrid>
+            </RadzenCard>
+        </RadzenTabsItem>
+    </Tabs>
+</RadzenTabs>
+
+@code {
+    private LabAgentSettings _cfg = new();
+    private List<LabWorkstationState> _workstations = new();
+    private List<LabAgentEventItem> _events = new();
+    private bool _examEffective;
+    private string _serverBaseUrl = "https://localhost:7150";
+    private string _lanIp = "192.168.1.10";
+
+    protected override void OnInitialized()
+    {
+        var net = Inspector.GetActiveNetworkProfile();
+        if (!string.IsNullOrWhiteSpace(net.LocalIpAddress)) _lanIp = net.LocalIpAddress;
+        var uri = new Uri(Nav.BaseUri);
+        _serverBaseUrl = $"{uri.Scheme}://{_lanIp}:{uri.Port}";
+
+        AgentService.OnStateChanged += HandleChanged;
+        Reload();
+    }
+
+    private void HandleChanged()
+    {
+        _ = InvokeAsync(() =>
+        {
+            Reload();
+            StateHasChanged();
+        });
+    }
+
+    private void Reload()
+    {
+        _cfg = AgentService.GetSettings();
+        _examEffective = AgentService.IsExamModeEffective(_cfg);
+        var (ws, ev) = AgentService.GetSnapshot();
+        _workstations = ws;
+        _events = ev;
+    }
+
+    private void ToggleExamMode()
+    {
+        _cfg.ExamStrictMode = !_cfg.ExamStrictMode;
+        AgentService.SaveSettings(_cfg);
+        Reload();
+        NotificationService.Notify(
+            _cfg.ExamStrictMode ? NotificationSeverity.Warning : NotificationSeverity.Info,
+            "Chế độ Phòng thi (LabAgent)",
+            _cfg.ExamStrictMode ? "Đã BẬT kiểm soát nghiêm ngặt USB & bắt buộc bật Proxy trên toàn bộ máy con!" : "Đã tắt chế độ thi thủ công.");
+    }
+
+    private void SaveConfig()
+    {
+        AgentService.SaveSettings(_cfg);
+        Reload();
+        NotificationService.Notify(NotificationSeverity.Success, "LabAgent", "Đã lưu cấu hình xác thực & quy chế LabAgent.");
+    }
+
+    private void ClearAll()
+    {
+        AgentService.ClearAll();
+        Reload();
+    }
+
+    private async Task SimulateAgentAsync(string scenario)
+    {
+        if (!_cfg.ExamStrictMode && scenario == "proxy_off")
+        {
+            _cfg.ExamStrictMode = true;
+            AgentService.SaveSettings(_cfg);
+        }
+
+        var dto = scenario switch
+        {
+            "usb" => new LabAgentHeartbeatDto
+            {
+                LabRoom = "Phòng Lab B201",
+                SeatCode = "Bàn 15 (PC-15)",
+                VlanId = 20,
+                Hostname = "LAB201-PC15",
+                IpAddress = "192.168.20.15",
+                MacAddress = "D8-50-E6-20-15-AA",
+                OsUser = "SV_20225104",
+                SystemProxyEnabled = true,
+                SystemProxyServer = $"{_lanIp}:{_cfg.ExpectedProxyPort}",
+                RemovableUsbCount = 1,
+                UsbSummary = "E:\\ (KINGSTON 32.0GB)"
+            },
+            "proxy_off" => new LabAgentHeartbeatDto
+            {
+                LabRoom = "Phòng Lab B201",
+                SeatCode = "Bàn 08 (PC-08)",
+                VlanId = 20,
+                Hostname = "LAB201-PC08",
+                IpAddress = "192.168.20.8",
+                MacAddress = "D8-50-E6-20-08-BB",
+                OsUser = "SV_20225089",
+                SystemProxyEnabled = false,
+                SystemProxyServer = "",
+                RemovableUsbCount = 0
+            },
+            "rndis" => new LabAgentHeartbeatDto
+            {
+                LabRoom = "Phòng Lab C302",
+                SeatCode = "Bàn 04 (PC-04)",
+                VlanId = 30,
+                Hostname = "LAB302-PC04",
+                IpAddress = "192.168.30.4",
+                MacAddress = "3C-D9-2B-30-04-CC",
+                OsUser = "SV_20225312",
+                SystemProxyEnabled = true,
+                SystemProxyServer = $"{_lanIp}:{_cfg.ExpectedProxyPort}",
+                RemovableUsbCount = 0,
+                UsbRndisDetected = true
+            },
+            _ => new LabAgentHeartbeatDto
+            {
+                LabRoom = "Phòng Lab B201",
+                SeatCode = "Bàn 01 (PC-01)",
+                VlanId = 20,
+                Hostname = "LAB201-PC01",
+                IpAddress = "192.168.20.1",
+                MacAddress = "D8-50-E6-20-01-01",
+                OsUser = "SV_20225001",
+                SystemProxyEnabled = true,
+                SystemProxyServer = $"{_lanIp}:{_cfg.ExpectedProxyPort}",
+                RemovableUsbCount = 0
+            }
+        };
+
+        var ws = await AgentService.ProcessHeartbeatAsync(dto, dto.IpAddress);
+        Reload();
+        NotificationService.Notify(
+            ws.Status == "Violation" ? NotificationSeverity.Error : NotificationSeverity.Success,
+            $"{ws.LabRoom} • {ws.SeatCode}",
+            ws.Status == "Violation" ? ws.ViolationReason : "Tín hiệu hợp lệ: 0 USB rời, Proxy phòng thi hoạt động chuẩn.");
+    }
+
+    public void Dispose()
+    {
+        AgentService.OnStateChanged -= HandleChanged;
+    }
+}

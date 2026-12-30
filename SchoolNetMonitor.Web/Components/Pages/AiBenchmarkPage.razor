@@ -1,0 +1,459 @@
+@page "/AiBenchmark"
+@page "/AiBenchmark/Index"
+@using Microsoft.AspNetCore.Components.Forms
+@inject IServiceScopeFactory ScopeFactory
+@inject AiBenchmarkService BenchmarkService
+@inject NotificationService NotificationService
+@inject IJSRuntime Js
+
+<PageTitle>Đánh giá Thực nghiệm AI — SchoolNetMonitor</PageTitle>
+
+<RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Wrap="FlexWrap.Wrap" Gap="1rem" class="rz-mb-4">
+    <RadzenStack Gap="0.2rem">
+        <RadzenText TextStyle="TextStyle.H4" TagName="TagName.H1" style="margin:0; font-weight:800;">
+            Đánh giá Thực nghiệm AI &amp; Mô hình ML.NET
+        </RadzenText>
+        <RadzenText TextStyle="TextStyle.Body2" class="soc-muted" style="margin:0;">
+            So sánh Ngưỡng tĩnh vs ML.NET SSA + Noise Guard trên dữ liệu thật (SQLite) và chấm điểm 4 mô hình phân loại trên CSV chuẩn.
+        </RadzenText>
+    </RadzenStack>
+
+    <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem" Wrap="FlexWrap.Wrap">
+        <RadzenButton Text="Làm mới dữ liệu thật" Icon="refresh" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
+                      IsBusy="_loadingLive" Click="RefreshLiveAsync" />
+        <RadzenButton Text="Xuất CSV Hạ tầng thật" Icon="download" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                      Click="ExportLiveCsvAsync" />
+    </RadzenStack>
+</RadzenStack>
+
+<RadzenTabs @bind-SelectedIndex="_activeTab" RenderMode="TabRenderMode.Client">
+    <Tabs>
+        <RadzenTabsItem Text="1. Đánh giá AI trên Hạ tầng thật (SQLite)" Icon="analytics">
+            <RadzenRow Gap="1rem" class="rz-mt-3 rz-mb-4">
+                <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+                    <div class="soc-bento-kpi soc-kpi-cyan">
+                        <div class="soc-kpi-title">Tổng Mẫu Đánh giá</div>
+                        <div class="soc-kpi-num" style="color:#38bdf8;">@_live.TotalSamples</div>
+                        <div class="soc-muted rz-mt-2">24h gần nhất: @_live.TotalMetricRecords24h bản ghi</div>
+                    </div>
+                </RadzenColumn>
+                <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+                    <div class="soc-bento-kpi soc-kpi-violet">
+                        <div class="soc-kpi-title">Ngưỡng tĩnh vs ML.NET SSA</div>
+                        <div class="soc-kpi-num" style="font-size:23px;">@_live.StaticAlertsCount / @_live.MlSpikesCount</div>
+                        <div class="soc-muted rz-mt-2">Đồng thuận: @_live.AgreementCount (@_live.MlSpikeRatePct% ML Spike)</div>
+                    </div>
+                </RadzenColumn>
+                <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+                    <div class="soc-bento-kpi soc-kpi-teal">
+                        <div class="soc-kpi-title">Giảm nhiễu (Noise Guard)</div>
+                        <div class="soc-kpi-num" style="color:#2dd4bf;">@_live.NoiseReductionPct%</div>
+                        <div class="soc-muted rz-mt-2">Chặn @_live.TotalSuppressedNoiseEvents / @_live.TotalRawOfflineEvents rớt thoáng qua</div>
+                    </div>
+                </RadzenColumn>
+                <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+                    <div class="soc-bento-kpi soc-kpi-coral">
+                        <div class="soc-kpi-title">Sự cố &amp; RAM Tiến trình</div>
+                        <div class="soc-kpi-num" style="font-size:23px;">@_live.ProcessMemoryMb <span style="font-size:15px;">MB</span></div>
+                        <div class="soc-muted rz-mt-2">Mở: @_live.TotalOpenIncidents • Đã xử lý: @_live.TotalResolvedIncidents</div>
+                    </div>
+                </RadzenColumn>
+            </RadzenRow>
+
+            <RadzenCard class="rz-mb-4">
+                <RadzenText TextStyle="TextStyle.Subtitle1" style="margin:0 0 0.75rem 0; font-weight:700;">
+                    Tổng hợp So sánh theo Từng Thiết bị (Cập nhật @_live.GeneratedAtVn)
+                </RadzenText>
+                <RadzenDataGrid Data="@_live.NodeSummaries" TItem="NodeEvaluationSummary" AllowSorting="true" AllowPaging="true" PageSize="10"
+                                Density="Density.Compact" EmptyText="Chưa có nhật ký so sánh ML.NET trong SQLite. Chờ vài chu kỳ quét 10s.">
+                    <Columns>
+                        <RadzenDataGridColumn Property="NodeName" Title="Thiết bị" />
+                        <RadzenDataGridColumn Property="SamplesCount" Title="Số mẫu" Width="90px" />
+                        <RadzenDataGridColumn Property="AvgLatencyMs" Title="Trễ TB (ms)" Width="110px" />
+                        <RadzenDataGridColumn Property="MaxLatencyMs" Title="Trễ Max (ms)" Width="115px" />
+                        <RadzenDataGridColumn Property="StaticAlertCount" Title="Ngưỡng tĩnh" Width="115px" />
+                        <RadzenDataGridColumn Property="MlSpikeCount" Title="ML.NET Spike" Width="120px">
+                            <Template Context="r">
+                                <RadzenBadge BadgeStyle="@(r.MlSpikeCount > 0 ? BadgeStyle.Warning : BadgeStyle.Success)" Text="@r.MlSpikeCount.ToString()" IsPill="true" />
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="MaxMlScore" Title="Max ML Score" Width="115px" />
+                        <RadzenDataGridColumn Property="LatestMethod" Title="Thuật toán gần nhất" Width="190px" />
+                    </Columns>
+                </RadzenDataGrid>
+            </RadzenCard>
+
+            <RadzenCard>
+                <RadzenText TextStyle="TextStyle.Subtitle1" style="margin:0 0 0.75rem 0; font-weight:700;">
+                    Nhật ký So sánh Chi tiết Gần nhất
+                </RadzenText>
+                <RadzenDataGrid Data="@_live.RecentLogs" TItem="EvaluationLogRowDto" AllowSorting="true" AllowFiltering="true"
+                                FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" AllowPaging="true" PageSize="12"
+                                Density="Density.Compact" EmptyText="Chưa có bản ghi đánh giá chi tiết.">
+                    <Columns>
+                        <RadzenDataGridColumn Property="CheckedAtVn" Title="Thời gian (VN)" Width="140px" />
+                        <RadzenDataGridColumn Property="NodeName" Title="Thiết bị" />
+                        <RadzenDataGridColumn Property="LatencyMs" Title="Trễ (ms)" Width="95px" />
+                        <RadzenDataGridColumn Property="StaticThresholdAlert" Title="Ngưỡng tĩnh" Width="110px">
+                            <Template Context="r">
+                                <RadzenBadge BadgeStyle="@(r.StaticThresholdAlert ? BadgeStyle.Danger : BadgeStyle.Light)" Text="@(r.StaticThresholdAlert ? "Cảnh báo" : "Bình thường")" />
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="MlSpikeAlert" Title="ML.NET SSA" Width="110px">
+                            <Template Context="r">
+                                <RadzenBadge BadgeStyle="@(r.MlSpikeAlert ? BadgeStyle.Warning : BadgeStyle.Success)" Text="@(r.MlSpikeAlert ? "Spike" : "Ổn định")" />
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="MlPValue" Title="P-Value" Width="95px" />
+                        <RadzenDataGridColumn Property="MlScore" Title="Score" Width="95px" />
+                        <RadzenDataGridColumn Property="DetectionMethod" Title="Phương pháp" Width="180px" />
+                    </Columns>
+                </RadzenDataGrid>
+            </RadzenCard>
+        </RadzenTabsItem>
+
+        <RadzenTabsItem Text="2. Thực nghiệm 4 Mô hình ML.NET trên CSV" Icon="model_training">
+            <RadzenCard class="rz-mt-3 rz-mb-4">
+                <RadzenText TextStyle="TextStyle.Subtitle1" style="margin:0 0 0.75rem 0; font-weight:700;">
+                    Tham số Huấn luyện &amp; Đánh giá (FastTree, LightGBM, Linear SVM, Averaged Perceptron)
+                </RadzenText>
+                <RadzenRow Gap="1rem">
+                    <RadzenColumn Size="12" SizeMD="4">
+                        <RadzenFormField Text="Cột nhãn mục tiêu (để trống = tự nhận diện)" style="width:100%;">
+                            <RadzenTextBox @bind-Value="_labelOverride" Placeholder="VD: Label, class, attack_cat" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                    <RadzenColumn Size="12" SizeMD="4">
+                        <RadzenFormField Text="Tỷ lệ chia tập Kiểm thử (Train / Test)" style="width:100%;">
+                            <RadzenDropDown @bind-Value="_testFraction" Data="@_splitOptions" TextProperty="Label" ValueProperty="Value" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                    <RadzenColumn Size="12" SizeMD="4">
+                        <RadzenFormField Text="Số dòng đọc tối đa" style="width:100%;">
+                            <RadzenNumeric @bind-Value="_maxRows" Min="200" Max="200000" TValue="int" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                </RadzenRow>
+
+                <RadzenRow Gap="1rem" class="rz-mt-3">
+                    <RadzenColumn Size="12" SizeLG="6">
+                        <div style="border:1px dashed #334155; border-radius:10px; padding:1rem; background:rgba(15,23,42,0.5);">
+                            <RadzenText TextStyle="TextStyle.Subtitle2" style="margin:0 0 0.5rem 0; font-weight:700;">
+                                Cách 1: Tải lên tệp bộ dữ liệu (.csv, tối đa 50 MB)
+                            </RadzenText>
+                            <InputFile OnChange="OnCsvFileSelected" accept=".csv,.txt" style="color:#e2e8f0; width:100%; margin-bottom:0.75rem;" />
+                            @if (_selectedFile != null)
+                            {
+                                <div class="soc-muted rz-mb-2">Đã chọn: <code>@_selectedFile.Name</code> (@((_selectedFile.Size / 1024.0).ToString("0.0")) KB)</div>
+                            }
+                            <RadzenButton Text="Chạy thực nghiệm từ tệp tải lên" Icon="play_arrow" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                                          IsBusy="_runningBenchmark" Disabled="@(_selectedFile == null)" Click="RunUploadBenchmarkAsync" />
+                        </div>
+                    </RadzenColumn>
+
+                    <RadzenColumn Size="12" SizeLG="6">
+                        <div style="border:1px solid #1e293b; border-radius:10px; padding:1rem; background:rgba(15,23,42,0.5);">
+                            <RadzenText TextStyle="TextStyle.Subtitle2" style="margin:0 0 0.5rem 0; font-weight:700;">
+                                Cách 2: Chọn tệp CSV có sẵn trên máy chủ (CIC-IDS2017 / UNSW-NB15 / NSL-KDD)
+                            </RadzenText>
+                            @if (_discovered.Count > 0)
+                            {
+                                <RadzenDropDown @bind-Value="_localCsvPath" Data="@_discovered" TextProperty="Label" ValueProperty="FilePath"
+                                                Placeholder="-- Chọn bộ dữ liệu phát hiện được --" style="width:100%;" class="rz-mb-2" />
+                            }
+                            <RadzenTextBox @bind-Value="_localCsvPath" Placeholder="Đường dẫn tuyệt đối tới file .csv trên máy" style="width:100%;" class="rz-mb-2" />
+                            <RadzenButton Text="Chạy từ đường dẫn cục bộ" Icon="folder_open" ButtonStyle="ButtonStyle.Info" Size="ButtonSize.Small"
+                                          IsBusy="_runningBenchmark" Disabled="@string.IsNullOrWhiteSpace(_localCsvPath)" Click="RunLocalBenchmarkAsync" />
+                        </div>
+                    </RadzenColumn>
+                </RadzenRow>
+            </RadzenCard>
+
+            @if (_datasetReport != null)
+            {
+                @if (!string.IsNullOrWhiteSpace(_datasetReport.ErrorMessage))
+                {
+                    <RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat" Shade="Shade.Dark" AllowClose="false" class="rz-mb-4">
+                        @_datasetReport.ErrorMessage
+                    </RadzenAlert>
+                }
+                else
+                {
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Wrap="FlexWrap.Wrap" Gap="0.75rem" class="rz-mb-3">
+                        <div>
+                            <RadzenText TextStyle="TextStyle.Subtitle1" style="margin:0; font-weight:700;">
+                                Kết quả thực nghiệm: @_datasetReport.SourceLabel
+                            </RadzenText>
+                            <div class="soc-muted">
+                                Cột nhãn: <code>@_datasetReport.DetectedLabelColumn</code> •
+                                Đặc trưng số: <strong>@_datasetReport.FeatureColumnsUsed.Count</strong> cột •
+                                Thời gian tổng: <strong>@_datasetReport.TotalDurationMs ms</strong> (@_datasetReport.AnalyzedAtVn)
+                            </div>
+                        </div>
+                        <RadzenButton Text="Xuất CSV Bảng điểm AI" Icon="download" ButtonStyle="ButtonStyle.Success" Size="ButtonSize.Small"
+                                      Click="ExportDatasetCsvAsync" />
+                    </RadzenStack>
+
+                    <RadzenRow Gap="1rem" class="rz-mb-4">
+                        <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+                            <div class="soc-bento-kpi soc-kpi-cyan">
+                                <div class="soc-kpi-title">Dòng Hợp lệ / Tổng đọc</div>
+                                <div class="soc-kpi-num" style="color:#38bdf8;">@_datasetReport.UsableRowsCount</div>
+                                <div class="soc-muted rz-mt-2">Tổng đọc: @_datasetReport.TotalRowsRead • Bỏ qua: @_datasetReport.SkippedRowsCount</div>
+                            </div>
+                        </RadzenColumn>
+                        <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+                            <div class="soc-bento-kpi soc-kpi-violet">
+                                <div class="soc-kpi-title">Chia tập Train / Test</div>
+                                <div class="soc-kpi-num" style="font-size:23px;">@_datasetReport.TrainRowsCount / @_datasetReport.TestRowsCount</div>
+                                <div class="soc-muted rz-mt-2">Chia theo tỷ lệ @((_testFraction * 100).ToString("0"))% kiểm thử</div>
+                            </div>
+                        </RadzenColumn>
+                        <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+                            <div class="soc-bento-kpi soc-kpi-coral">
+                                <div class="soc-kpi-title">Phân bố Lớp (+ / -)</div>
+                                <div class="soc-kpi-num" style="font-size:23px;">@_datasetReport.PositiveRowsCount / @_datasetReport.NegativeRowsCount</div>
+                                <div class="soc-muted rz-mt-2">Bất thường (Positive) / Bình thường (Negative)</div>
+                            </div>
+                        </RadzenColumn>
+                        <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+                            <div class="soc-bento-kpi soc-kpi-teal">
+                                <div class="soc-kpi-title">Mô hình Tốt nhất (F1)</div>
+                                <div class="soc-kpi-num" style="font-size:19px; color:#2dd4bf;">@(_datasetReport.BestModelName ?? "-")</div>
+                                <div class="soc-muted rz-mt-2">Xếp hạng tự động theo F1-Score</div>
+                            </div>
+                        </RadzenColumn>
+                    </RadzenRow>
+
+                    <RadzenCard class="rz-mb-4">
+                        <div class="soc-panel-header">
+                            <span class="soc-panel-title">
+                                <RadzenIcon Icon="model_training" style="font-size:18px; color:#2dd4bf;" />
+                                <span>Bảng So sánh Hiệu năng 4 Thuật toán Học máy (ML.NET)</span>
+                            </span>
+                        </div>
+                        <RadzenDataGrid Data="@_datasetReport.ModelResults" TItem="DatasetModelBenchmarkResult" AllowSorting="true" Density="Density.Compact">
+                            <Columns>
+                                <RadzenDataGridColumn Property="AlgorithmName" Title="Thuật toán">
+                                    <Template Context="m">
+                                        <strong>@m.AlgorithmName</strong>
+                                        @if (m.IsBestModel)
+                                        {
+                                            <RadzenBadge BadgeStyle="BadgeStyle.Success" Text="Tốt nhất" IsPill="true" style="margin-left:6px;" />
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(m.ModelError))
+                                        {
+                                            <div style="color:#f87171; font-size:12px;">@m.ModelError</div>
+                                        }
+                                    </Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn Property="AccuracyPct" Title="Accuracy" Width="95px">
+                                    <Template Context="m">@m.AccuracyPct%</Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn Property="PrecisionPct" Title="Prec / Recall" Width="130px">
+                                    <Template Context="m">@m.PrecisionPct% / @m.RecallPct%</Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn Property="F1ScorePct" Title="F1-Score" Width="98px">
+                                    <Template Context="m">
+                                        <strong style="color:#2dd4bf;">@m.F1ScorePct%</strong>
+                                    </Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn Property="AucPct" Title="AUC / FPR" Width="125px">
+                                    <Template Context="m">
+                                        <div><strong>@m.AucPct%</strong></div>
+                                        <div class="soc-muted" style="font-size:11px;">FPR: @m.FalsePositiveRatePct%</div>
+                                    </Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn Title="Ma trận nhầm lẫn" Width="175px" Sortable="false">
+                                    <Template Context="m">
+                                        <div style="display:flex; gap:4px; flex-wrap:wrap;">
+                                            <span class="soc-cat-tag teal">TP:@m.TruePositives</span>
+                                            <span class="soc-cat-tag">TN:@m.TrueNegatives</span>
+                                            <span class="soc-cat-tag amber">FP:@m.FalsePositives</span>
+                                            <span class="soc-cat-tag rose">FN:@m.FalseNegatives</span>
+                                        </div>
+                                    </Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn Title="Train / Infer" Width="135px" Sortable="false">
+                                    <Template Context="m">
+                                        <span>@m.TrainDurationMs / @m.InferenceDurationMs ms</span>
+                                        <div class="soc-muted" style="font-size:11px;">@m.MicrosecondsPerSample µs/mẫu</div>
+                                    </Template>
+                                </RadzenDataGridColumn>
+                            </Columns>
+                        </RadzenDataGrid>
+                    </RadzenCard>
+
+                    <RadzenRow Gap="1rem">
+                        <RadzenColumn Size="12" SizeLG="7">
+                            <RadzenCard style="height:100%;">
+                                <RadzenText TextStyle="TextStyle.Subtitle1" style="margin:0 0 0.75rem 0; font-weight:700;">
+                                    Biểu đồ So sánh Accuracy &amp; F1-Score (%)
+                                </RadzenText>
+                                <RadzenChart style="height:300px;">
+                                    <RadzenColumnSeries Data="@_datasetReport.ModelResults" CategoryProperty="AlgorithmName" ValueProperty="AccuracyPct" Title="Accuracy (%)" Fill="#38bdf8" />
+                                    <RadzenColumnSeries Data="@_datasetReport.ModelResults" CategoryProperty="AlgorithmName" ValueProperty="F1ScorePct" Title="F1-Score (%)" Fill="#4ade80" />
+                                    <RadzenColumnSeries Data="@_datasetReport.ModelResults" CategoryProperty="AlgorithmName" ValueProperty="AucPct" Title="ROC-AUC (%)" Fill="#a78bfa" />
+                                    <RadzenValueAxis Min="0" Max="100" Step="20">
+                                        <RadzenGridLines Visible="true" />
+                                    </RadzenValueAxis>
+                                    <RadzenLegend Position="LegendPosition.Bottom" />
+                                </RadzenChart>
+                            </RadzenCard>
+                        </RadzenColumn>
+                        <RadzenColumn Size="12" SizeLG="5">
+                            <RadzenCard style="height:100%;">
+                                <RadzenText TextStyle="TextStyle.Subtitle1" style="margin:0 0 0.75rem 0; font-weight:700;">
+                                    Phân bố Nhãn gốc trong Bộ dữ liệu
+                                </RadzenText>
+                                <RadzenDataGrid Data="@_datasetReport.LabelDistribution" TItem="DatasetLabelDistributionItem" AllowPaging="true" PageSize="8" Density="Density.Compact">
+                                    <Columns>
+                                        <RadzenDataGridColumn Property="RawLabel" Title="Nhãn gốc" />
+                                        <RadzenDataGridColumn Property="BinaryClass" Title="Ánh xạ nhị phân" Width="130px">
+                                            <Template Context="l">
+                                                <RadzenBadge BadgeStyle="@(l.BinaryClass.Contains("Positive") || l.BinaryClass.Contains("Bất") || l.BinaryClass.Contains("Attack") ? BadgeStyle.Danger : BadgeStyle.Success)" Text="@l.BinaryClass" />
+                                            </Template>
+                                        </RadzenDataGridColumn>
+                                        <RadzenDataGridColumn Property="Count" Title="Số dòng" Width="90px" />
+                                    </Columns>
+                                </RadzenDataGrid>
+                            </RadzenCard>
+                        </RadzenColumn>
+                    </RadzenRow>
+                }
+            }
+        </RadzenTabsItem>
+    </Tabs>
+</RadzenTabs>
+
+@code {
+    private sealed record SplitOption(string Label, double Value);
+
+    private readonly List<SplitOption> _splitOptions = new()
+    {
+        new("90% Train / 10% Test (0.1)", 0.1),
+        new("80% Train / 20% Test (0.2 — Chuẩn NCKH)", 0.2),
+        new("70% Train / 30% Test (0.3)", 0.3),
+        new("60% Train / 40% Test (0.4)", 0.4)
+    };
+
+    private int _activeTab;
+    private bool _loadingLive;
+    private bool _runningBenchmark;
+
+    private LiveInfraEvaluationReport _live = new();
+    private List<DiscoveredDatasetFile> _discovered = new();
+    private DatasetBenchmarkReport? _datasetReport;
+
+    private IBrowserFile? _selectedFile;
+    private string _localCsvPath = string.Empty;
+    private string _labelOverride = string.Empty;
+    private double _testFraction = 0.2;
+    private int _maxRows = 30_000;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _discovered = BenchmarkService.DiscoverDatasetFiles();
+        _localCsvPath = _discovered.FirstOrDefault()?.FilePath ?? string.Empty;
+        await RefreshLiveAsync();
+    }
+
+    private async Task RefreshLiveAsync()
+    {
+        _loadingLive = true;
+        try
+        {
+            using var scope = ScopeFactory.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            _live = await BenchmarkService.BuildLiveInfraEvaluationAsync(db);
+        }
+        finally
+        {
+            _loadingLive = false;
+        }
+    }
+
+    private void OnCsvFileSelected(InputFileChangeEventArgs e)
+    {
+        _selectedFile = e.File;
+    }
+
+    private async Task RunUploadBenchmarkAsync()
+    {
+        if (_selectedFile == null) return;
+        _runningBenchmark = true;
+        try
+        {
+            await using var rawStream = _selectedFile.OpenReadStream(52_428_800);
+            using var ms = new MemoryStream();
+            await rawStream.CopyToAsync(ms);
+            ms.Position = 0;
+
+            _datasetReport = await BenchmarkService.RunCsvBenchmarkUploadAsync(
+                ms,
+                _selectedFile.Name,
+                _labelOverride,
+                _testFraction,
+                _maxRows);
+
+            if (string.IsNullOrWhiteSpace(_datasetReport.ErrorMessage))
+            {
+                NotificationService.Notify(NotificationSeverity.Success, "Hoàn tất thực nghiệm AI", $"Mô hình tốt nhất: {_datasetReport.BestModelName}");
+            }
+            else
+            {
+                NotificationService.Notify(NotificationSeverity.Warning, "Lỗi đọc CSV", _datasetReport.ErrorMessage);
+            }
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(NotificationSeverity.Error, "Lỗi thực nghiệm", ex.Message);
+        }
+        finally
+        {
+            _runningBenchmark = false;
+        }
+    }
+
+    private async Task RunLocalBenchmarkAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_localCsvPath)) return;
+        _runningBenchmark = true;
+        try
+        {
+            _datasetReport = await BenchmarkService.RunCsvBenchmarkLocalAsync(
+                _localCsvPath.Trim(),
+                _labelOverride,
+                _testFraction,
+                _maxRows);
+
+            if (string.IsNullOrWhiteSpace(_datasetReport.ErrorMessage))
+            {
+                NotificationService.Notify(NotificationSeverity.Success, "Hoàn tất thực nghiệm AI", $"Mô hình tốt nhất: {_datasetReport.BestModelName}");
+            }
+            else
+            {
+                NotificationService.Notify(NotificationSeverity.Warning, "Lỗi đọc CSV", _datasetReport.ErrorMessage);
+            }
+        }
+        finally
+        {
+            _runningBenchmark = false;
+        }
+    }
+
+    private async Task ExportLiveCsvAsync()
+    {
+        var bytes = BenchmarkService.BuildLiveReportCsvBytes(_live);
+        var fileName = $"schoolnet-infra-eval-{DateTime.UtcNow:yyyyMMdd-HHmmss}.csv";
+        await Js.InvokeVoidAsync("schoolNetHelpers.downloadBytes", fileName, "text/csv;charset=utf-8", Convert.ToBase64String(bytes));
+    }
+
+    private async Task ExportDatasetCsvAsync()
+    {
+        if (_datasetReport == null) return;
+        var bytes = BenchmarkService.BuildDatasetReportCsvBytes(_datasetReport);
+        var fileName = $"schoolnet-ml-benchmark-{DateTime.UtcNow:yyyyMMdd-HHmmss}.csv";
+        await Js.InvokeVoidAsync("schoolNetHelpers.downloadBytes", fileName, "text/csv;charset=utf-8", Convert.ToBase64String(bytes));
+    }
+}

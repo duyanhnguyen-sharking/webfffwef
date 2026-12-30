@@ -1,0 +1,263 @@
+@page "/Settings"
+@page "/Settings/Index"
+@attribute [Authorize(Roles = "Admin")]
+@inject ThresholdSettingsService ThresholdService
+@inject TelegramAlertService TelegramService
+@inject TelegramBotCommandService BotCommandService
+@inject SocAuthService AuthService
+@inject NotificationService NotificationService
+
+<PageTitle>Cài đặt Ngưỡng &amp; Telegram — SchoolNetMonitor</PageTitle>
+
+<RadzenStack Gap="0.2rem" class="rz-mb-4">
+    <RadzenText TextStyle="TextStyle.H4" TagName="TagName.H1" style="margin:0; font-weight:800;">
+        Cài đặt Ngưỡng Cảnh báo &amp; Telegram Bot 2 chiều
+    </RadzenText>
+    <RadzenText TextStyle="TextStyle.Body2" class="soc-muted" style="margin:0;">
+        Tùy chỉnh ngưỡng đo độ trễ, bộ lọc AI ML.NET SSA, ngưỡng TCP bất thường và kết nối Telegram Bot 2 chiều.
+    </RadzenText>
+</RadzenStack>
+
+<RadzenTabs RenderMode="TabRenderMode.Client">
+    <Tabs>
+        <RadzenTabsItem Text="1. Ngưỡng Cảnh báo & AI ML.NET" Icon="tune">
+            <RadzenRow Gap="1rem" class="rz-mt-3">
+                <RadzenColumn Size="12" SizeLG="8">
+                    <RadzenCard style="height:100%;">
+                        <div class="soc-panel-header">
+                            <span class="soc-panel-title">
+                                <RadzenIcon Icon="tune" style="font-size:18px; color:#2dd4bf;" />
+                                <span>Thông số Quét Mạng, AI Noise Guard &amp; TCP</span>
+                            </span>
+                        </div>
+                        <RadzenRow Gap="1rem">
+                            <RadzenColumn Size="12" SizeMD="6">
+                                <RadzenFormField Text="Ngưỡng Cảnh báo Độ trễ (ms)" style="width:100%;">
+                                    <RadzenNumeric @bind-Value="_thresholds.WarningLatencyMs" Min="10" Max="5000" style="width:100%;" />
+                                </RadzenFormField>
+                            </RadzenColumn>
+                            <RadzenColumn Size="12" SizeMD="6">
+                                <RadzenFormField Text="Timeout mỗi lượt đo Ping/TCP (ms)" style="width:100%;">
+                                    <RadzenNumeric @bind-Value="_thresholds.ProbeTimeoutMs" Min="500" Max="5000" style="width:100%;" />
+                                </RadzenFormField>
+                            </RadzenColumn>
+                            <RadzenColumn Size="12" SizeMD="6">
+                                <RadzenFormField Text="Chu kỳ quét nền tự động (giây)" style="width:100%;">
+                                    <RadzenNumeric @bind-Value="_thresholds.ScanIntervalSeconds" Min="5" Max="300" style="width:100%;" />
+                                </RadzenFormField>
+                            </RadzenColumn>
+                            <RadzenColumn Size="12" SizeMD="6">
+                                <RadzenFormField Text="Cảnh báo Băng thông (KB/s, 0 = tắt)" style="width:100%;">
+                                    <RadzenNumeric @bind-Value="_thresholds.BandwidthWarningKBps" Min="0" Max="1000000" style="width:100%;" />
+                                </RadzenFormField>
+                            </RadzenColumn>
+                            <RadzenColumn Size="12" SizeMD="6">
+                                <RadzenFormField Text="AI Noise Guard: Độ chênh tối thiểu (ms)" style="width:100%;">
+                                    <RadzenNumeric @bind-Value="_thresholds.MlMinDeltaMs" Min="5" Max="1000" style="width:100%;" />
+                                </RadzenFormField>
+                            </RadzenColumn>
+                            <RadzenColumn Size="12" SizeMD="6">
+                                <RadzenFormField Text="AI Noise Guard: Ngưỡng sàn kích hoạt (ms)" style="width:100%;">
+                                    <RadzenNumeric @bind-Value="_thresholds.MlMinTriggerLatencyMs" Min="10" Max="2000" style="width:100%;" />
+                                </RadzenFormField>
+                            </RadzenColumn>
+                            <RadzenColumn Size="12" SizeMD="6">
+                                <RadzenFormField Text="Ngưỡng TCP nghi vấn / 1 IP đích" style="width:100%;">
+                                    <RadzenNumeric @bind-Value="_thresholds.SuspiciousTcpConnectionsPerIp" Min="5" Max="1000" style="width:100%;" />
+                                </RadzenFormField>
+                            </RadzenColumn>
+                            <RadzenColumn Size="12" SizeMD="6">
+                                <RadzenFormField Text="Ngưỡng gói SYN_SENT nghi quét cổng" style="width:100%;">
+                                    <RadzenNumeric @bind-Value="_thresholds.SuspiciousSynSentThreshold" Min="5" Max="1000" style="width:100%;" />
+                                </RadzenFormField>
+                            </RadzenColumn>
+                        </RadzenRow>
+
+                        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem" class="rz-mt-3">
+                            <RadzenSwitch @bind-Value="_thresholds.EnableMlAnomalyDetection" />
+                            <span>Bật phát hiện đột biến độ trễ bằng AI ML.NET SSA + Noise Guard</span>
+                        </RadzenStack>
+
+                        <RadzenStack Orientation="Orientation.Horizontal" Gap="0.75rem" class="rz-mt-4">
+                            <RadzenButton Text="Lưu ngưỡng cảnh báo" Icon="save" ButtonStyle="ButtonStyle.Primary" Click="SaveThresholds" />
+                            <RadzenButton Text="Khôi phục mặc định" Icon="restart_alt" ButtonStyle="ButtonStyle.Secondary" Click="ResetThresholds" />
+                        </RadzenStack>
+                    </RadzenCard>
+                </RadzenColumn>
+
+                <RadzenColumn Size="12" SizeLG="4">
+                    <RadzenCard style="height:100%;">
+                        <div class="soc-panel-header">
+                            <span class="soc-panel-title">
+                                <RadzenIcon Icon="tips_and_updates" style="font-size:18px; color:#a78bfa;" />
+                                <span>Quy tắc 3 Tầng &amp; AI Noise Guard</span>
+                            </span>
+                        </div>
+                        <RadzenStack Gap="0.75rem" style="font-size:12.5px; line-height:1.6;">
+                            <div class="soc-rule-step">
+                                <span class="soc-cat-tag teal">Online</span>
+                                <div>Độ trễ ổn định dưới <strong>@_thresholds.WarningLatencyMs ms</strong>, không mất gói và không có xung đột bất thường.</div>
+                            </div>
+                            <div class="soc-rule-step">
+                                <span class="soc-cat-tag amber">Warning</span>
+                                <div>Độ trễ vượt ngưỡng tĩnh <strong>@_thresholds.WarningLatencyMs ms</strong> hoặc AI ML.NET SSA phát hiện đột biến vượt sàn <strong>@_thresholds.MlMinTriggerLatencyMs ms</strong> (chênh ≥ <strong>@_thresholds.MlMinDeltaMs ms</strong>).</div>
+                            </div>
+                            <div class="soc-rule-step">
+                                <span class="soc-cat-tag rose">Critical</span>
+                                <div>Thiết bị Timeout quá <strong>@_thresholds.ProbeTimeoutMs ms</strong>, mất kết nối thực sự hoặc bị tấn công ARP / Evil Twin / USB cấm.</div>
+                            </div>
+                            <div class="soc-info-strip">
+                                <span><strong>Mẹo:</strong> Đặt <em>Ngưỡng sàn AI</em> cao hơn Ping Wi-Fi trung bình (VD: 50–80 ms) để lọc sạch nhiễu nhẹ phòng Lab.</span>
+                            </div>
+                        </RadzenStack>
+                    </RadzenCard>
+                </RadzenColumn>
+            </RadzenRow>
+        </RadzenTabsItem>
+
+        <RadzenTabsItem Text="2. Telegram Bot Cảnh báo & Điều khiển 2 chiều" Icon="send">
+            <RadzenCard class="rz-mt-3">
+                <RadzenAlert AlertStyle="@(_botStatus.IsPollingActive ? AlertStyle.Success : AlertStyle.Warning)" Variant="Variant.Flat" Shade="Shade.Dark" AllowClose="false" class="rz-mb-4">
+                    <strong>Trạng thái Bot 2 chiều:</strong> @_botStatus.StateText •
+                    Lần kiểm tra cuối: @_botStatus.LastPollAtVn •
+                    Lệnh gần nhất: @_botStatus.LastCommandInfo
+                    @if (!string.IsNullOrEmpty(_botStatus.LastError))
+                    {
+                        <div style="color:#fca5a5;">Lỗi: @_botStatus.LastError</div>
+                    }
+                </RadzenAlert>
+
+                <RadzenRow Gap="1rem">
+                    <RadzenColumn Size="12" SizeMD="6">
+                        <RadzenFormField Text="Telegram Bot Token" style="width:100%;">
+                            <RadzenPassword @bind-Value="_telegram.BotToken" Placeholder="@BotTokenPlaceholder" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                    <RadzenColumn Size="12" SizeMD="3">
+                        <RadzenFormField Text="Telegram Chat ID" style="width:100%;">
+                            <RadzenTextBox @bind-Value="_telegram.ChatId" Placeholder="VD: 8240699524" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                    <RadzenColumn Size="12" SizeMD="3">
+                        <RadzenFormField Text="Chống spam cùng thiết bị (giây)" style="width:100%;">
+                            <RadzenNumeric @bind-Value="_telegram.CooldownSeconds" Min="5" Max="3600" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                </RadzenRow>
+
+                <RadzenStack Orientation="Orientation.Horizontal" Wrap="FlexWrap.Wrap" Gap="1.5rem" class="rz-mt-4">
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem">
+                        <RadzenSwitch @bind-Value="_telegram.Enabled" />
+                        <span>Bật gửi cảnh báo tự động qua Telegram</span>
+                    </RadzenStack>
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem">
+                        <RadzenSwitch @bind-Value="_telegram.EnableTwoWayCommands" />
+                        <span>Bật nhận lệnh điều khiển 2 chiều (<code>/status</code>, <code>/scan</code>, <code>/incidents</code>, <code>/sla</code>)</span>
+                    </RadzenStack>
+                </RadzenStack>
+
+                <RadzenStack Orientation="Orientation.Horizontal" Gap="0.75rem" class="rz-mt-4" Wrap="FlexWrap.Wrap">
+                    <RadzenButton Text="Lưu cấu hình Telegram" Icon="save" ButtonStyle="ButtonStyle.Primary" Click="SaveTelegram" />
+                    <RadzenButton Text="Gửi tin nhắn Test tới Telegram" Icon="send" ButtonStyle="ButtonStyle.Info" IsBusy="_testingTelegram" Click="TestTelegramAsync" />
+                    <RadzenButton Text="Cập nhật trạng thái Bot" Icon="refresh" ButtonStyle="ButtonStyle.Secondary" Click="RefreshBotStatus" />
+                </RadzenStack>
+            </RadzenCard>
+        </RadzenTabsItem>
+
+        <RadzenTabsItem Text="3. Tài khoản & Phân quyền SOC (RBAC)" Icon="admin_panel_settings">
+            <RadzenCard class="rz-mt-3">
+                <div class="soc-panel-header">
+                    <span class="soc-panel-title">
+                        <RadzenIcon Icon="security" style="font-size:18px; color:#2dd4bf;" />
+                        <span>Quản lý Mật khẩu &amp; Phân quyền 2 Vai trò (Admin / Viewer)</span>
+                    </span>
+                </div>
+                <div class="soc-info-strip rz-mb-3">
+                    <span>• <strong>admin (Role: Admin):</strong> Toàn quyền cấu hình ngưỡng, Telegram, bật/tắt Proxy phòng thi, tạo lịch bảo trì.<br/>• <strong>viewer (Role: Viewer):</strong> Chế độ Chỉ Xem (Read-only) dành cho cán bộ trực ca hoặc treo màn hình TV <code>/Wall</code> 24/7 mà không sợ ai chạm tay sửa cấu hình.</span>
+                </div>
+
+                <RadzenRow Gap="1rem" AlignItems="AlignItems.End">
+                    <RadzenColumn Size="12" SizeMD="4">
+                        <RadzenFormField Text="Chọn tài khoản cần đổi mật khẩu" style="width:100%;">
+                            <RadzenDropDown @bind-Value="_selectedAccountUser" Data="@_accountUsers" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                    <RadzenColumn Size="12" SizeMD="5">
+                        <RadzenFormField Text="Mật khẩu mới (tối thiểu 6 ký tự)" style="width:100%;">
+                            <RadzenPassword @bind-Value="_newAccountPassword" Placeholder="Nhập mật khẩu mới..." style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                    <RadzenColumn Size="12" SizeMD="3">
+                        <RadzenButton Text="Cập nhật mật khẩu" Icon="key" ButtonStyle="ButtonStyle.Primary" Click="ChangeAccountPassword" style="width:100%;" />
+                    </RadzenColumn>
+                </RadzenRow>
+            </RadzenCard>
+        </RadzenTabsItem>
+    </Tabs>
+</RadzenTabs>
+
+@code {
+    private const string BotTokenPlaceholder = "Dán HTTP API Token từ @BotFather";
+    private MonitoringThresholdsSettings _thresholds = new();
+    private TelegramSettings _telegram = new();
+    private TelegramBotRuntimeStatus _botStatus = new();
+    private bool _testingTelegram;
+    private readonly List<string> _accountUsers = new() { "admin", "viewer" };
+    private string _selectedAccountUser = "admin";
+    private string _newAccountPassword = string.Empty;
+
+    protected override void OnInitialized()
+    {
+        _thresholds = ThresholdService.GetSettings();
+        _telegram = TelegramService.GetSettings();
+        _botStatus = BotCommandService.GetRuntimeStatus();
+    }
+
+    private void SaveThresholds()
+    {
+        ThresholdService.SaveSettings(_thresholds);
+        _thresholds = ThresholdService.GetSettings();
+        NotificationService.Notify(NotificationSeverity.Success, "Đã lưu ngưỡng cảnh báo", "Chu kỳ giám sát tiếp theo sẽ áp dụng ngay.");
+    }
+
+    private void ResetThresholds()
+    {
+        ThresholdService.ResetToDefaults();
+        _thresholds = ThresholdService.GetSettings();
+        NotificationService.Notify(NotificationSeverity.Info, "Đã khôi phục mặc định", "Toàn bộ ngưỡng đã trở về giá trị chuẩn.");
+    }
+
+    private void SaveTelegram()
+    {
+        TelegramService.SaveSettings(_telegram);
+        _telegram = TelegramService.GetSettings();
+        _botStatus = BotCommandService.GetRuntimeStatus();
+        NotificationService.Notify(NotificationSeverity.Success, "Đã lưu cấu hình Telegram", "Bot đã sẵn sàng gửi cảnh báo và nhận lệnh.");
+    }
+
+    private async Task TestTelegramAsync()
+    {
+        _testingTelegram = true;
+        try
+        {
+            var (ok, msg) = await TelegramService.SendTestMessageAsync();
+            NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Error, "Kiểm tra Telegram", msg);
+        }
+        finally
+        {
+            _testingTelegram = false;
+        }
+    }
+
+    private void RefreshBotStatus()
+    {
+        _botStatus = BotCommandService.GetRuntimeStatus();
+    }
+
+    private void ChangeAccountPassword()
+    {
+        var (ok, msg) = AuthService.ChangePassword(_selectedAccountUser, _newAccountPassword);
+        if (ok) _newAccountPassword = string.Empty;
+        NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Warning, "Phân quyền SOC", msg);
+    }
+}

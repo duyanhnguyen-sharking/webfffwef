@@ -1,0 +1,252 @@
+@page "/SnmpMonitor"
+@page "/SnmpMonitor/Index"
+@inject SnmpMonitorService SnmpService
+@inject NotificationService NotificationService
+
+<PageTitle>Giám sát Switch / Router SNMP v2c — SchoolNetMonitor</PageTitle>
+
+<RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Wrap="FlexWrap.Wrap" Gap="1rem" class="rz-mb-4">
+    <RadzenStack Gap="0.2rem">
+        <RadzenText TextStyle="TextStyle.H4" TagName="TagName.H1" style="margin:0; font-weight:800;">
+            Giám sát Thiết bị Hạ tầng Mạng qua SNMP v2c (MIB-II &amp; ifTable)
+        </RadzenText>
+        <RadzenText TextStyle="TextStyle.Body2" class="soc-muted" style="margin:0;">
+            Truy vấn nhị phân ASN.1 BER qua UDP (:161 / :1161) đọc thông tin phần cứng Switch/Router, trạng thái Up/Down từng cổng mạng, gói lỗi CRC và tính băng thông In/Out Mbps thực tế.
+        </RadzenText>
+    </RadzenStack>
+
+    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap">
+        <RadzenBadge BadgeStyle="@(SnmpService.IsLocalAgentRunning ? BadgeStyle.Success : BadgeStyle.Light)"
+                     Text="@(SnmpService.IsLocalAgentRunning ? $"Local SNMP Agent UDP :{SnmpService.ActiveLocalAgentPort}" : "Local Agent Tắt")" IsPill="true" />
+        <RadzenButton Text="Đo SNMP Thiết bị Đang Chọn (Tính Mbps)" Icon="sync" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                      IsBusy="_polling" Click="PollCurrentTargetAsync" />
+    </RadzenStack>
+</RadzenStack>
+
+<!-- QUERY BAR & SAVED SWITCH PROFILES -->
+<RadzenCard class="rz-mb-4">
+    <div class="soc-panel-header">
+        <span class="soc-panel-title">
+            <RadzenIcon Icon="router" style="font-size:18px; color:#2dd4bf;" />
+            <span>Mục tiêu Truy vấn SNMP v2c (Cisco / MikroTik / TP-Link / Aruba / Windows SNMP)</span>
+        </span>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            @foreach (var t in _cfg.SavedTargets)
+            {
+                <button type="button" @onclick="@(() => SelectSavedTargetAsync(t))"
+                        style="padding:3px 10px; border-radius:999px; border:1px solid rgba(45,212,191,0.35); background:rgba(20,184,166,0.14); color:#5eead4; font-size:11.5px; font-weight:700; cursor:pointer;">
+                    @t.Name (@t.Host:@t.Port@(t.VlanId.HasValue ? $" • VLAN {t.VlanId}" : ""))
+                </button>
+            }
+        </div>
+    </div>
+
+    <RadzenRow Gap="0.85rem" AlignItems="AlignItems.End">
+        <RadzenColumn Size="12" SizeMD="3">
+            <RadzenFormField Text="IP / Hostname Switch-Router" style="width:100%;">
+                <RadzenTextBox @bind-Value="_host" Placeholder="VD: 192.168.1.1 hoặc 127.0.0.1" style="width:100%;" />
+            </RadzenFormField>
+        </RadzenColumn>
+        <RadzenColumn Size="6" SizeMD="2">
+            <RadzenFormField Text="Cổng UDP (161 chuẩn)" style="width:100%;">
+                <RadzenNumeric @bind-Value="_port" Min="1" Max="65535" style="width:100%;" />
+            </RadzenFormField>
+        </RadzenColumn>
+        <RadzenColumn Size="6" SizeMD="2">
+            <RadzenFormField Text="Community String" style="width:100%;">
+                <RadzenTextBox @bind-Value="_community" Placeholder="public" style="width:100%;" />
+            </RadzenFormField>
+        </RadzenColumn>
+        <RadzenColumn Size="8" SizeMD="3">
+            <RadzenFormField Text="Tên / Tòa nhà ghi nhớ" style="width:100%;">
+                <RadzenTextBox @bind-Value="_saveName" Placeholder="VD: Core Switch Tòa A" style="width:100%;" />
+            </RadzenFormField>
+        </RadzenColumn>
+        <RadzenColumn Size="4" SizeMD="2">
+            <RadzenStack Orientation="Orientation.Horizontal" Gap="0.4rem">
+                <RadzenButton Text="Đo ngay" Icon="bolt" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                              IsBusy="_polling" Click="PollCurrentTargetAsync" style="flex:1;" />
+                <RadzenButton Icon="bookmark_add" title="Lưu vào danh sách thiết bị SNMP" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
+                              Click="SaveTargetProfile" />
+            </RadzenStack>
+        </RadzenColumn>
+    </RadzenRow>
+</RadzenCard>
+
+@if (_report != null)
+{
+    @if (!_report.IsReachable)
+    {
+        <RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat" Shade="Shade.Dark" AllowClose="false" class="rz-mb-4">
+            @_report.ErrorMessage
+        </RadzenAlert>
+    }
+    else
+    {
+        <RadzenRow Gap="1rem" class="rz-mb-4">
+            <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+                <div class="soc-bento-kpi soc-kpi-teal">
+                    <div class="soc-kpi-title">Tên Thiết bị (sysName.0)</div>
+                    <div class="soc-kpi-num" style="font-size:21px; color:#2dd4bf; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="@_report.SysName">
+                        @_report.SysName
+                    </div>
+                    <div class="soc-muted rz-mt-2">Vị trí: @_report.SysLocation</div>
+                </div>
+            </RadzenColumn>
+            <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+                <div class="soc-bento-kpi soc-kpi-cyan">
+                    <div class="soc-kpi-title">Thời gian Hoạt động (sysUpTime.0)</div>
+                    <div class="soc-kpi-num" style="font-size:21px; color:#38bdf8;">@_report.SysUpTimeFormatted</div>
+                    <div class="soc-muted rz-mt-2">Phản hồi UDP SNMP: @_report.RoundtripMs ms</div>
+                </div>
+            </RadzenColumn>
+            <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+                <div class="soc-bento-kpi soc-kpi-violet">
+                    <div class="soc-kpi-title">Trạng thái Cổng (ifTable)</div>
+                    <div class="soc-kpi-num" style="color:#c4b5fd;">
+                        @_report.UpPorts/@_report.TotalPorts <span style="font-size:14px; color:#2dd4bf;">UP</span>
+                    </div>
+                    <div class="soc-muted rz-mt-2">Cổng đang tắt (DOWN): @_report.DownPorts cổng</div>
+                </div>
+            </RadzenColumn>
+            <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+                <div class="soc-bento-kpi @(_report.TotalPacketErrors > 0 ? "soc-kpi-coral" : "soc-kpi-teal")">
+                    <div class="soc-kpi-title">Gói Lỗi Vật lý / CRC (ifErrors)</div>
+                    <div class="soc-kpi-num" style="color:@(_report.TotalPacketErrors > 0 ? "#fbbf24" : "#2dd4bf");">@_report.TotalPacketErrors</div>
+                    <div class="soc-muted rz-mt-2">Đo lúc: @_report.PolledAtVn</div>
+                </div>
+            </RadzenColumn>
+        </RadzenRow>
+
+        <RadzenCard class="rz-mb-4">
+            <div class="soc-info-strip rz-mb-3">
+                <span><strong>Mô tả Hệ điều hành Thiết bị (<code>1.3.6.1.2.1.1.1.0</code>):</strong> @_report.SysDescr</span>
+                <span class="soc-cat-tag teal">Bấm "Đo ngay" lần 2 cách vài giây để tính ΔOctets → Mbps tức thời</span>
+            </div>
+
+            <RadzenDataGrid Data="@_report.Interfaces" TItem="SnmpInterfaceRow" AllowSorting="true" AllowColumnResize="true"
+                            Density="Density.Compact" EmptyText="Thiết bị không trả về bảng cổng ifTable.">
+                <Columns>
+                    <RadzenDataGridColumn Property="IfIndex" Title="ifIndex" Width="80px">
+                        <Template Context="r"><code>#@r.IfIndex</code></Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn Property="IfDescr" Title="Tên cổng mạng (ifDescr)">
+                        <Template Context="r">
+                            <strong>@r.IfDescr</strong>
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn Property="StatusText" Title="Trạng thái" Width="125px">
+                        <Template Context="r">
+                            <RadzenBadge BadgeStyle="@(r.OperStatus == 1 ? BadgeStyle.Success : BadgeStyle.Light)"
+                                         Text="@r.StatusText" IsPill="true" />
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn Property="SpeedMbps" Title="Tốc độ Liên kết" Width="140px">
+                        <Template Context="r">
+                            <span>@(r.SpeedMbps >= 1000 ? $"{Math.Round(r.SpeedMbps / 1000.0, 1)} Gbps" : r.SpeedMbps > 0 ? $"{r.SpeedMbps} Mbps" : "-")</span>
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn Property="RxMbps" Title="Băng thông RX / TX" Width="210px">
+                        <Template Context="r">
+                            @if (r.RxMbps.HasValue && r.TxMbps.HasValue)
+                            {
+                                <div>
+                                    <strong style="color:#2dd4bf;">↓ @r.RxMbps Mbps</strong> •
+                                    <strong style="color:#38bdf8;">↑ @r.TxMbps Mbps</strong>
+                                </div>
+                                @if (r.UtilizationPct.HasValue)
+                                {
+                                    <div class="soc-muted" style="font-size:11px;">Hiệu suất cổng: @r.UtilizationPct%</div>
+                                }
+                            }
+                            else
+                            {
+                                <span class="soc-muted">Đã chốt mốc Octets (bấm Đo lại)</span>
+                            }
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn Property="InOctets" Title="Tổng Bytes (In / Out)" Width="205px">
+                        <Template Context="r">
+                            <code>@FormatBytes(r.InOctets) / @FormatBytes(r.OutOctets)</code>
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn Property="InErrors" Title="Lỗi gói (In/Out)" Width="130px">
+                        <Template Context="r">
+                            <span style="color:@(r.InErrors + r.OutErrors > 0 ? "#fb7185" : "#94a3b8"); font-weight:700;">
+                                @r.InErrors / @r.OutErrors
+                            </span>
+                        </Template>
+                    </RadzenDataGridColumn>
+                </Columns>
+            </RadzenDataGrid>
+        </RadzenCard>
+    }
+}
+
+@code {
+    private SnmpMonitorSettings _cfg = new();
+    private SnmpPollReport? _report;
+    private bool _polling;
+
+    private string _host = "127.0.0.1";
+    private int _port = 1161;
+    private string _community = "public";
+    private string _saveName = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _cfg = SnmpService.GetSettings();
+        if (_cfg.SavedTargets.Count > 0)
+        {
+            var first = _cfg.SavedTargets[0];
+            _host = first.Host;
+            _port = first.Port;
+            _community = first.Community;
+        }
+        await PollCurrentTargetAsync();
+    }
+
+    private async Task SelectSavedTargetAsync(SnmpTargetProfile t)
+    {
+        _host = t.Host;
+        _port = t.Port;
+        _community = t.Community;
+        await PollCurrentTargetAsync();
+    }
+
+    private async Task PollCurrentTargetAsync()
+    {
+        if (_polling) return;
+        _polling = true;
+        try
+        {
+            _report = await SnmpService.PollDeviceFullAsync(_host, _port, _community);
+        }
+        finally
+        {
+            _polling = false;
+        }
+    }
+
+    private void SaveTargetProfile()
+    {
+        var (ok, msg) = SnmpService.AddTarget(new SnmpTargetProfile
+        {
+            Name = string.IsNullOrWhiteSpace(_saveName) ? $"Switch ({_host})" : _saveName,
+            Host = _host,
+            Port = _port,
+            Community = _community
+        });
+        _cfg = SnmpService.GetSettings();
+        if (ok) _saveName = string.Empty;
+        NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Warning, "SNMP v2c", msg);
+    }
+
+    private static string FormatBytes(ulong bytes)
+    {
+        if (bytes >= 1024UL * 1024 * 1024) return $"{bytes / (1024.0 * 1024 * 1024):0.00} GB";
+        if (bytes >= 1024UL * 1024) return $"{bytes / (1024.0 * 1024):0.0} MB";
+        if (bytes >= 1024UL) return $"{bytes / 1024.0:0.0} KB";
+        return $"{bytes} B";
+    }
+}

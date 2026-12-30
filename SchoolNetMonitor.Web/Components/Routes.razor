@@ -1,0 +1,50 @@
+<CascadingAuthenticationState>
+    <Router AppAssembly="typeof(Program).Assembly">
+        <Found Context="routeData">
+            <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(RadzenMainLayout)">
+                <NotAuthorized Context="authContext">
+                    @if (authContext.User.Identity?.IsAuthenticated != true)
+                    {
+                        <RedirectToLogin />
+                    }
+                    else
+                    {
+                        <RadzenCard class="rz-p-5" style="border:1px solid rgba(249,115,22,0.40); max-width:620px; margin:2rem auto;">
+                            <RadzenStack Gap="0.75rem">
+                                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem">
+                                    <RadzenIcon Icon="lock" style="font-size:24px; color:#fb923c;" />
+                                    <RadzenText TextStyle="TextStyle.H5" style="margin:0; font-weight:800;">Chế độ Chỉ Xem (Tài khoản Viewer)</RadzenText>
+                                </RadzenStack>
+                                <RadzenText TextStyle="TextStyle.Body2" class="soc-muted" style="margin:0; line-height:1.65;">
+                                    Bạn đang đăng nhập bằng tài khoản <strong>@(authContext.User.Identity?.Name)</strong> (Vai trò <strong>Viewer / Màn hình TV Wall</strong>).
+                                    Trang cấu hình quản trị này yêu cầu quyền <strong>Admin</strong> để đảm bảo an toàn vận hành mạng trường học.
+                                </RadzenText>
+                                <RadzenStack Orientation="Orientation.Horizontal" Gap="0.6rem" class="rz-mt-2">
+                                    <RadzenButton Text="Về Tổng quan Hạ tầng" Icon="dashboard" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                                                  Click="@(() => Nav.NavigateTo("/"))" />
+                                    <RadzenButton Text="Đổi sang tài khoản Admin" Icon="login" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
+                                                  Click="@(() => Nav.NavigateTo("/auth/logout", forceLoad: true))" />
+                                </RadzenStack>
+                            </RadzenStack>
+                        </RadzenCard>
+                    }
+                </NotAuthorized>
+            </AuthorizeRouteView>
+            <FocusOnNavigate RouteData="routeData" Selector="h1" />
+        </Found>
+        <NotFound>
+            <LayoutView Layout="typeof(RadzenMainLayout)">
+                <RadzenCard class="rz-p-6">
+                    <RadzenText TextStyle="TextStyle.H5">Không tìm thấy trang yêu cầu</RadzenText>
+                    <RadzenText TextStyle="TextStyle.Body2" class="soc-muted">
+                        Đường dẫn này không khớp trang Blazor hiện tại. Bấm nút bên dưới để quay về Tổng quan Hạ tầng.
+                    </RadzenText>
+                    <RadzenButton Text="Về Tổng quan Hạ tầng" Icon="home" ButtonStyle="ButtonStyle.Primary"
+                                  class="rz-mt-4" Click="@(() => Nav.NavigateTo("/", forceLoad: true))" />
+                </RadzenCard>
+            </LayoutView>
+        </NotFound>
+    </Router>
+</CascadingAuthenticationState>
+
+@inject NavigationManager Nav

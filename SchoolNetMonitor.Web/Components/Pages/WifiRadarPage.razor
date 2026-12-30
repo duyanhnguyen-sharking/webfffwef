@@ -1,0 +1,658 @@
+@page "/WifiRadar"
+@page "/WifiRadar/Index"
+@implements IDisposable
+@inject WifiRadarService WifiService
+@inject NotificationService NotificationService
+@inject DialogService DialogService
+
+<PageTitle>Radar Wi-Fi &amp; Chống Hotspot — SchoolNetMonitor</PageTitle>
+
+<RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Wrap="FlexWrap.Wrap" Gap="1rem" class="rz-mb-4">
+    <RadzenStack Gap="0.2rem">
+        <RadzenText TextStyle="TextStyle.H4" TagName="TagName.H1" style="margin:0; font-weight:800;">
+            Radar Wi-Fi Giả mạo (Evil Twin) &amp; Bắt Điểm phát 4G Hotspot
+        </RadzenText>
+        <RadzenText TextStyle="TextStyle.Body2" class="soc-muted" style="margin:0;">
+            Trạm cảm biến vô tuyến cục bộ (chế độ Chỉ Đọc, không ngắt kết nối) — bắt Wi-Fi giả mạo Evil Twin, phát hiện Hotspot 4G quanh phòng thi và phân tích nghẽn kênh (%/dBm).
+        </RadzenText>
+    </RadzenStack>
+
+    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap">
+        <RadzenBadge BadgeStyle="@(_cfg.Enabled ? BadgeStyle.Success : BadgeStyle.Light)"
+                     Text="@(_cfg.Enabled ? $"Radar Wi-Fi • {_cfg.PollIntervalSeconds}s" : "Tạm dừng")" IsPill="true" />
+        <RadzenButton Text="@(_res.ExamStrictActive ? "Chế độ Thi: ĐANG BẬT (Bắt Hotspot)" : "Bật Chế độ Thi (Bắt Hotspot 4G)")"
+                      Icon="@(_res.ExamStrictActive ? "gpp_bad" : "wifi_tethering")"
+                      ButtonStyle="@(_res.ExamStrictActive ? ButtonStyle.Danger : ButtonStyle.Warning)"
+                      Variant="@(_res.ExamStrictActive ? Variant.Filled : Variant.Outlined)"
+                      Size="ButtonSize.Small" Click="ToggleExamMode" />
+        <RadzenButton Text="Quét Sóng Wi-Fi ngay" Icon="radar" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
+                      IsBusy="_scanning" Click="ScanNowAsync" />
+        <RadzenButton Text="Chốt Wi-Fi Hiện tại Làm Chuẩn" Icon="verified" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+                      IsBusy="_capturing" Click="CaptureBaselineAsync" />
+    </RadzenStack>
+</RadzenStack>
+
+<RadzenRow Gap="1rem" class="rz-mb-4">
+    <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+        <div class="soc-bento-kpi soc-kpi-teal">
+            <div class="soc-kpi-title">Wi-Fi Đang Kết Nối</div>
+            <div class="soc-kpi-num" style="font-size:19px; color:#2dd4bf; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="@_res.ActiveInterface.Ssid">
+                @(_res.ActiveInterface.IsConnected ? _res.ActiveInterface.Ssid : "Chưa nối Wi-Fi")
+            </div>
+            <div class="soc-muted rz-mt-2">
+                @if (_res.ActiveInterface.IsConnected)
+                {
+                    <span>Sóng @_res.ActiveInterface.SignalPercent% (@_res.ActiveInterface.EffectiveRssiDbm dBm) • @_res.ActiveInterface.Band Ch @_res.ActiveInterface.Channel • @_res.ActiveInterface.Authentication</span>
+                }
+                else
+                {
+                    <span>@_res.ActiveInterface.AdapterDescription</span>
+                }
+            </div>
+        </div>
+    </RadzenColumn>
+    <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+        <div class="soc-bento-kpi soc-kpi-cyan">
+            <div class="soc-kpi-title">Trạm Phát Xung Quanh</div>
+            <div class="soc-kpi-num">@_res.TotalVisibleAps <span style="font-size:14px; color:#94a3b8;">BSSID</span></div>
+            <div class="soc-muted rz-mt-2">Mạng mở/yếu: @_res.OpenWeakApCount • Quét lúc @_state.LastCheckedAtVn</div>
+        </div>
+    </RadzenColumn>
+    <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+        <div class="soc-bento-kpi @(_res.EvilTwinCount > 0 ? "soc-kpi-rose" : _res.HotspotCount > 0 ? "soc-kpi-coral" : "soc-kpi-teal")">
+            <div class="soc-kpi-title">Evil Twin &amp; Hotspot 4G</div>
+            <div class="soc-kpi-num" style="font-size:20px; color:@StatusColor(_res.Status);">
+                @(_res.EvilTwinCount > 0 ? "NGHI EVIL TWIN!" : _res.HotspotCount > 0 ? $"{_res.HotspotCount} HOTSPOT 4G" : "An toàn")
+            </div>
+            <div class="soc-muted rz-mt-2">Evil Twin: @_res.EvilTwinCount • Hotspot gần: @_res.HotspotCount • Bảo vệ: @_cfg.ProtectedSsids.Count SSID</div>
+        </div>
+    </RadzenColumn>
+    <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+        <div class="soc-bento-kpi soc-kpi-violet">
+            <div class="soc-kpi-title">Phân Tích Kênh Sóng</div>
+            @{ var curCh = _res.ChannelStats.FirstOrDefault(c => c.IsCurrentChannel); }
+            <div class="soc-kpi-num" style="font-size:20px; color:@ChannelColor(curCh?.CongestionLevel);">
+                @(curCh != null ? $"Ch {curCh.Channel} ({curCh.ApCount} trạm)" : $"{_res.ChannelStats.Count} kênh")
+            </div>
+            <div class="soc-muted rz-mt-2">@(curCh?.CongestionLevel ?? "Đang đo") • Kho chuẩn: @_cfg.TrustedAps.Count BSSID</div>
+        </div>
+    </RadzenColumn>
+</RadzenRow>
+
+@if (!_res.WlanAvailable)
+{
+    <RadzenAlert AlertStyle="AlertStyle.Warning" Variant="Variant.Flat" Shade="Shade.Dark" AllowClose="false" class="rz-mb-4">
+        @_res.Summary
+    </RadzenAlert>
+}
+
+@if (_res.Findings.Count > 0)
+{
+    var hasCrit = _res.Findings.Any(f => f.Severity == "Critical");
+    <RadzenCard class="rz-mb-4" style="border: 1px solid rgba(244, 63, 94, 0.45);">
+        <RadzenAlert AlertStyle="@(hasCrit ? AlertStyle.Danger : AlertStyle.Warning)" Variant="Variant.Flat" Shade="Shade.Dark" AllowClose="false" class="rz-mb-3">
+            <strong>@_res.Summary</strong>
+        </RadzenAlert>
+
+        <RadzenDataGrid Data="@_res.Findings" TItem="WifiFindingItem" Density="Density.Compact">
+            <Columns>
+                <RadzenDataGridColumn Property="Severity" Title="Mức độ" Width="100px">
+                    <Template Context="f">
+                        <RadzenBadge BadgeStyle="@SeverityBadge(f.Severity)" Text="@f.Severity" IsPill="true" />
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Property="Ssid" Title="Tên Wi-Fi (SSID)" Width="185px">
+                    <Template Context="f">
+                        <strong>@f.Ssid</strong>
+                        <div class="soc-muted"><code>@f.Bssid</code></div>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Property="SignalPercent" Title="Sóng / Kênh" Width="165px">
+                    <Template Context="f">
+                        <strong style="color:@SignalColor(f.SignalPercent);">@f.SignalPercent% (@(Math.Clamp((f.SignalPercent / 2) - 100, -98, -30)) dBm)</strong>
+                        <div class="soc-muted">@f.BandChannel</div>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Property="Authentication" Title="Bảo mật / Hãng" Width="165px">
+                    <Template Context="f">
+                        <span>@f.Authentication</span>
+                        <div class="soc-muted">@f.Vendor</div>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Property="Title" Title="Chi tiết cảnh báo">
+                    <Template Context="f">
+                        <strong>@f.Title</strong>
+                        <div class="soc-muted">@f.Details</div>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Title="Xử lý" Width="115px" Sortable="false">
+                    <Template Context="f">
+                        @if (f.CategoryCode != "EVIL_TWIN_DOWNGRADE")
+                        {
+                            <RadzenButton Text="Tin cậy" Icon="check" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Success"
+                                          Click="@(() => TrustFromFinding(f))" />
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+    </RadzenCard>
+}
+
+<RadzenTabs @bind-SelectedIndex="_activeTab" RenderMode="TabRenderMode.Client">
+    <Tabs>
+        <RadzenTabsItem Text="1. Radar Sóng Wi-Fi & Hotspot 4G" Icon="wifi_tethering">
+            <RadzenCard class="rz-mt-3">
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Wrap="FlexWrap.Wrap" Gap="0.75rem" class="rz-mb-3">
+                    <RadzenText TextStyle="TextStyle.Subtitle1" style="margin:0; font-weight:800;">
+                        Danh sách Sóng Wi-Fi Thực tế Xung quanh (@FilteredAccessPoints.Count / @_res.AccessPoints.Count trạm)
+                    </RadzenText>
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap">
+                        <RadzenTextBox @bind-Value="_searchText" Placeholder="Lọc theo tên Wi-Fi, BSSID, kênh..." style="width:240px;" />
+                        <RadzenButton Text="@(_onlySuspects ? "Đang lọc: Hotspot/Mở" : "Chỉ xem Hotspot / Mở")"
+                                      Size="ButtonSize.ExtraSmall"
+                                      ButtonStyle="@(_onlySuspects ? ButtonStyle.Warning : ButtonStyle.Secondary)"
+                                      Variant="@(_onlySuspects ? Variant.Filled : Variant.Outlined)"
+                                      Click="@(() => _onlySuspects = !_onlySuspects)" />
+                    </RadzenStack>
+                </RadzenStack>
+
+                <RadzenDataGrid Data="@FilteredAccessPoints" TItem="WifiAccessPointItem" AllowSorting="true" AllowPaging="true" PageSize="12" Density="Density.Compact"
+                                EmptyText="Chưa có dữ liệu sóng Wi-Fi. Bấm 'Quét Sóng Wi-Fi ngay' để thu thập.">
+                    <Columns>
+                        <RadzenDataGridColumn Property="DisplaySsid" Title="Tên Wi-Fi (SSID)">
+                            <Template Context="ap">
+                                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.4rem" Wrap="FlexWrap.Wrap">
+                                    <strong>@ap.DisplaySsid</strong>
+                                    @if (ap.IsCurrentConnected)
+                                    {
+                                        <RadzenBadge BadgeStyle="BadgeStyle.Success" Text="Đang kết nối" IsPill="true" />
+                                    }
+                                    @if (ap.IsSuspectedHotspot)
+                                    {
+                                        <RadzenBadge BadgeStyle="BadgeStyle.Warning" Text="Hotspot 4G" IsPill="true" />
+                                    }
+                                    @if (ap.IsOpenOrWeakSecurity)
+                                    {
+                                        <RadzenBadge BadgeStyle="BadgeStyle.Danger" Text="OPEN / Yếu" IsPill="true" />
+                                    }
+                                </RadzenStack>
+                                <div class="soc-muted" style="font-size:11.5px;">
+                                    <code>@ap.Bssid</code> • @ap.Vendor @(ap.IsRandomizedBssid ? "• MAC ngẫu nhiên" : "")
+                                </div>
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="SignalPercent" Title="Cường độ (% / dBm)" Width="205px">
+                            <Template Context="ap">
+                                <div style="display:flex; align-items:center; gap:8px;">
+                                    <div style="flex:1; height:7px; border-radius:999px; background:rgba(148,163,184,0.18); overflow:hidden;">
+                                        <div style="width:@(ap.SignalPercent)%; height:100%; background:@SignalColor(ap.SignalPercent); border-radius:999px;"></div>
+                                    </div>
+                                    <strong style="min-width:86px; text-align:right; color:@SignalColor(ap.SignalPercent);">@ap.SignalPercent% (@ap.EffectiveRssiDbm dBm)</strong>
+                                </div>
+                                <div class="soc-muted" style="font-size:11px;">@ap.ProximityLabel</div>
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="Channel" Title="Băng tần / Kênh" Width="145px">
+                            <Template Context="ap">
+                                <span>@ap.Band • <strong>Ch @ap.Channel</strong></span>
+                                <div class="soc-muted" style="font-size:11px;">@ap.RadioType</div>
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="Authentication" Title="Bảo mật" Width="145px">
+                            <Template Context="ap">
+                                <RadzenBadge BadgeStyle="@(ap.IsOpenOrWeakSecurity ? BadgeStyle.Danger : ap.Authentication.Contains("WPA3") ? BadgeStyle.Success : BadgeStyle.Info)"
+                                             Text="@ap.Authentication" IsPill="true" />
+                                <div class="soc-muted" style="font-size:11px;">@ap.Encryption</div>
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Title="Thao tác" Width="165px" Sortable="false">
+                            <Template Context="ap">
+                                <RadzenStack Orientation="Orientation.Horizontal" Gap="0.3rem">
+                                    @if (!IsTrustedAp(ap.Bssid))
+                                    {
+                                        <RadzenButton Text="Tin cậy" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Success" Variant="Variant.Outlined"
+                                                      Click="@(() => ApproveAp(ap))" />
+                                    }
+                                    @if (!ap.IsHiddenSsid && !IsProtectedSsid(ap.Ssid))
+                                    {
+                                        <RadzenButton Text="Bảo vệ" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Info" Variant="Variant.Outlined"
+                                                      Click="@(() => ProtectSsid(ap.Ssid))" />
+                                    }
+                                </RadzenStack>
+                            </Template>
+                        </RadzenDataGridColumn>
+                    </Columns>
+                </RadzenDataGrid>
+
+                <div class="soc-muted rz-mt-3" style="padding:10px 14px; border-radius:10px; background:rgba(15, 23, 42, 0.55); border:1px solid rgba(56, 189, 248, 0.18); line-height:1.65;">
+                    <strong style="color:#e2e8f0;">Gợi ý Demo Bảo vệ Đồ án (10 giây — Chỉ cần 1 chiếc Điện thoại):</strong>
+                    (1) Bấm <strong>Chốt Wi-Fi Hiện tại Làm Chuẩn</strong> →
+                    (2) Bấm <strong>Bật Chế độ Thi (Bắt Hotspot 4G)</strong> →
+                    (3) Mở điện thoại bật <strong>Điểm truy cập cá nhân (4G Hotspot)</strong> (kể cả đặt tên lạ hoặc trùng tên Wi-Fi trường) rồi bấm <strong>Quét Sóng Wi-Fi ngay</strong> → hệ thống bắt sóng báo đỏ tức thì kèm khoảng cách &amp; gửi Telegram!
+                </div>
+            </RadzenCard>
+        </RadzenTabsItem>
+
+        <RadzenTabsItem Text="2. Bảo vệ Evil Twin & Trạm Chuẩn" Icon="security">
+            <RadzenRow Gap="1rem" class="rz-mt-3">
+                <RadzenColumn Size="12" SizeLG="5">
+                    <RadzenCard style="height:100%;">
+                        <RadzenText TextStyle="TextStyle.Subtitle1" style="margin:0 0 8px; font-weight:800;">
+                            Tên Wi-Fi (SSID) Được Bảo vệ Chống Evil Twin (@_cfg.ProtectedSsids.Count)
+                        </RadzenText>
+                        <div class="soc-muted rz-mb-2">
+                            Nếu có cục phát lạ trùng tên với các SSID này (hoặc phát mạng không mật khẩu để lừa đăng nhập), hệ thống lập tức báo động Critical.
+                        </div>
+                        <RadzenRow Gap="0.5rem" AlignItems="AlignItems.End" class="rz-mb-3">
+                            <RadzenColumn Size="8">
+                                <RadzenTextBox @bind-Value="_newProtectedSsid" Placeholder="VD: THPT_Free_WiFi" style="width:100%;" />
+                            </RadzenColumn>
+                            <RadzenColumn Size="4">
+                                <RadzenButton Text="+ Bảo vệ" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Primary" Click="AddManualProtectedSsid" style="width:100%;" />
+                            </RadzenColumn>
+                        </RadzenRow>
+
+                        <RadzenDataGrid Data="@_cfg.ProtectedSsids" TItem="string" Density="Density.Compact" EmptyText="Mặc định đang tự bảo vệ Wi-Fi bạn đang kết nối.">
+                            <Columns>
+                                <RadzenDataGridColumn Title="Tên Wi-Fi (SSID)">
+                                    <Template Context="s"><strong>@s</strong></Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn Title="Xóa" Width="70px" Sortable="false">
+                                    <Template Context="s">
+                                        <RadzenButton Icon="delete" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined"
+                                                      Click="@(() => RemoveProtected(s))" />
+                                    </Template>
+                                </RadzenDataGridColumn>
+                            </Columns>
+                        </RadzenDataGrid>
+                    </RadzenCard>
+                </RadzenColumn>
+
+                <RadzenColumn Size="12" SizeLG="7">
+                    <RadzenCard style="height:100%;">
+                        <RadzenText TextStyle="TextStyle.Subtitle1" style="margin:0 0 8px; font-weight:800;">
+                            Kho Trạm Wi-Fi Chuẩn Đã Chốt (@_cfg.TrustedAps.Count BSSID)
+                        </RadzenText>
+                        <div class="soc-muted rz-mb-2">
+                            Lưu cặp <strong>SSID + BSSID (MAC cục phát)</strong> hợp lệ quanh phòng học để phân biệt trạm phát thật với Hotspot 4G mới mọc lên.
+                        </div>
+                        <RadzenDataGrid Data="@_cfg.TrustedAps" TItem="WifiTrustedApItem" AllowPaging="true" PageSize="8" Density="Density.Compact"
+                                        EmptyText="Chưa chốt Kho Trạm Wi-Fi Chuẩn.">
+                            <Columns>
+                                <RadzenDataGridColumn Property="Ssid" Title="SSID / Bảo mật">
+                                    <Template Context="t">
+                                        <strong>@t.Ssid</strong>
+                                        <div class="soc-muted">@t.Authentication • @t.Band Ch @t.Channel</div>
+                                    </Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn Property="Bssid" Title="BSSID (MAC)" Width="165px">
+                                    <Template Context="t">
+                                        <code>@t.Bssid</code>
+                                        <div class="soc-muted" style="font-size:11px;">@t.Vendor</div>
+                                    </Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn Property="ApprovedAtVn" Title="Ngày chốt" Width="130px" />
+                                <RadzenDataGridColumn Title="Gỡ" Width="64px" Sortable="false">
+                                    <Template Context="t">
+                                        <RadzenButton Icon="delete" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined"
+                                                      Click="@(() => RemoveTrusted(t.Bssid))" />
+                                    </Template>
+                                </RadzenDataGridColumn>
+                            </Columns>
+                        </RadzenDataGrid>
+                    </RadzenCard>
+                </RadzenColumn>
+            </RadzenRow>
+        </RadzenTabsItem>
+
+        <RadzenTabsItem Text="3. Phân tích Nghẽn Kênh (2.4 / 5 GHz)" Icon="equalizer">
+            <RadzenCard class="rz-mt-3">
+                <div class="soc-info-strip rz-mb-3">
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        <RadzenIcon Icon="tips_and_updates" style="font-size:18px; color:#2dd4bf;" />
+                        <span><strong style="color:#ffffff;">Khuyến nghị Tối ưu Kênh Sóng:</strong> @_res.ChannelAdvice</span>
+                    </div>
+                </div>
+
+                <RadzenDataGrid Data="@_res.ChannelStats" TItem="WifiChannelStatItem" AllowSorting="true" AllowColumnResize="true" Density="Density.Compact"
+                                RowRender="@OnChannelRowRender"
+                                EmptyText="Chưa có dữ liệu phân bố kênh sóng.">
+                    <Columns>
+                        <RadzenDataGridColumn Property="Band" Title="Băng tần" Width="100px" />
+                        <RadzenDataGridColumn Property="Channel" Title="Kênh sóng" Width="190px">
+                            <Template Context="c">
+                                <div style="display:flex; align-items:center; gap:6px; flex-wrap:nowrap;">
+                                    <strong>Kênh @c.Channel</strong>
+                                    @if (c.IsCurrentChannel)
+                                    {
+                                        <RadzenBadge BadgeStyle="BadgeStyle.Success" Text="ĐANG DÙNG" IsPill="true" />
+                                    }
+                                </div>
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="ApCount" Title="Mức độ đè kênh" Width="185px">
+                            <Template Context="c">
+                                <div style="display:flex; align-items:center; gap:8px;">
+                                    <div style="flex:1; height:7px; border-radius:999px; background:rgba(148,163,184,0.18); overflow:hidden;">
+                                        <div style="width:@(Math.Min(100, Math.Max(14, c.ApCount * 16)))%; height:100%; background:@ChannelColor(c.CongestionLevel); border-radius:999px;"></div>
+                                    </div>
+                                    <strong style="min-width:54px; text-align:right;">@c.ApCount trạm</strong>
+                                </div>
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="StrongApCount" Title="Trạm mạnh (≥70%)" Width="165px">
+                            <Template Context="c">
+                                <strong style="color:@(c.StrongApCount >= 3 ? "#f59e0b" : "#e2e8f0");">@c.StrongApCount trạm</strong>
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="CongestionLevel" Title="Đánh giá kênh" Width="185px" MinWidth="165px">
+                            <Template Context="c">
+                                <RadzenBadge BadgeStyle="@(c.CongestionLevel == "Nghẽn nặng" ? BadgeStyle.Danger : c.CongestionLevel == "Trung bình" ? BadgeStyle.Warning : BadgeStyle.Success)"
+                                             Text="@c.CongestionLevel" IsPill="true" style="white-space:nowrap;" />
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="SampleSsids" Title="Một số SSID trên kênh này">
+                            <Template Context="c">
+                                <span class="soc-muted" style="white-space:normal;">@c.SampleSsids</span>
+                            </Template>
+                        </RadzenDataGridColumn>
+                    </Columns>
+                </RadzenDataGrid>
+            </RadzenCard>
+        </RadzenTabsItem>
+
+        <RadzenTabsItem Text="4. Cấu hình & Nhật ký Radar" Icon="history">
+            <RadzenCard class="rz-mt-3 rz-mb-4">
+                <RadzenRow Gap="1rem" class="rz-mb-3">
+                    <RadzenColumn Size="12" SizeMD="4">
+                        <RadzenFormField Text="Chu kỳ quét nền (giây, 20 - 600)" style="width:100%;">
+                            <RadzenNumeric @bind-Value="_cfg.PollIntervalSeconds" Min="20" Max="600" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                    <RadzenColumn Size="12" SizeMD="4">
+                        <RadzenFormField Text="Ngưỡng sóng Hotspot gần (%, 40 - 95)" style="width:100%;">
+                            <RadzenNumeric @bind-Value="_cfg.HotspotSignalThresholdPercent" Min="40" Max="95" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                    <RadzenColumn Size="12" SizeMD="4">
+                        <RadzenFormField Text="Chống spam Telegram (phút)" style="width:100%;">
+                            <RadzenNumeric @bind-Value="_cfg.AlertCooldownMinutes" Min="1" Max="1440" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                </RadzenRow>
+
+                <RadzenStack Orientation="Orientation.Horizontal" Wrap="FlexWrap.Wrap" Gap="1.2rem" class="rz-mb-3">
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.45rem">
+                        <RadzenSwitch @bind-Value="_cfg.Enabled" /><span>Tự động quét nền Radar Wi-Fi</span>
+                    </RadzenStack>
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.45rem">
+                        <RadzenSwitch @bind-Value="_cfg.StrictExamHotspotMode" /><span>Chế độ Thi: Bắt cả Hotspot 4G đổi tên &amp; Wi-Fi ẩn sóng mạnh</span>
+                    </RadzenStack>
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.45rem">
+                        <RadzenSwitch @bind-Value="_cfg.LinkWithProxyExamMode" /><span>Tự bật nghiêm ngặt khi Forward Proxy bật Phòng thi</span>
+                    </RadzenStack>
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.45rem">
+                        <RadzenSwitch @bind-Value="_cfg.AlertOpenWifi" /><span>Cảnh báo mạng Wi-Fi Open (không mật khẩu) gần đây</span>
+                    </RadzenStack>
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.45rem">
+                        <RadzenSwitch @bind-Value="_cfg.SyncAlertsToIncidents" /><span>Đẩy cảnh báo sang Sự cố &amp; Dashboard</span>
+                    </RadzenStack>
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.45rem">
+                        <RadzenSwitch @bind-Value="_cfg.NotifyTelegram" /><span>Gửi Telegram</span>
+                    </RadzenStack>
+                </RadzenStack>
+
+                <RadzenButton Text="Lưu cấu hình Radar Wi-Fi" Icon="save" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Primary" Click="SaveSettings" />
+            </RadzenCard>
+
+            <RadzenCard>
+                <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.SpaceBetween" AlignItems="AlignItems.Center" class="rz-mb-2">
+                    <RadzenText TextStyle="TextStyle.Subtitle1" style="margin:0; font-weight:800;">
+                        Nhật ký Phát hiện Wi-Fi Giả mạo &amp; Hotspot (@_state.Events.Count)
+                    </RadzenText>
+                    <RadzenButton Text="Xóa nhật ký" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Click="ClearHistoryAsync" />
+                </RadzenStack>
+
+                <RadzenDataGrid Data="@_state.Events" TItem="WifiRadarEventItem" AllowPaging="true" PageSize="10" Density="Density.Compact"
+                                EmptyText="Chưa có sự kiện bất thường Wi-Fi nào.">
+                    <Columns>
+                        <RadzenDataGridColumn Property="TimestampVn" Title="Thời gian" Width="145px" />
+                        <RadzenDataGridColumn Property="Category" Title="Phân loại" Width="145px">
+                            <Template Context="e">
+                                <RadzenBadge BadgeStyle="@SeverityBadge(e.Severity)" Text="@e.Category" IsPill="true" />
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="Ssid" Title="SSID / BSSID" Width="190px">
+                            <Template Context="e">
+                                <strong>@e.Ssid</strong>
+                                <div class="soc-muted"><code>@e.Bssid</code></div>
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="Title" Title="Nội dung">
+                            <Template Context="e">
+                                <strong>@e.Title</strong>
+                                <div class="soc-muted">@e.Details</div>
+                            </Template>
+                        </RadzenDataGridColumn>
+                    </Columns>
+                </RadzenDataGrid>
+            </RadzenCard>
+        </RadzenTabsItem>
+    </Tabs>
+</RadzenTabs>
+
+@code {
+    private WifiRadarSettings _cfg = new();
+    private WifiRadarState _state = new();
+    private WifiRadarCheckResult _res = new();
+    private int _activeTab;
+    private bool _scanning;
+    private bool _capturing;
+    private bool _onlySuspects;
+    private string _searchText = string.Empty;
+    private string _newProtectedSsid = string.Empty;
+
+    private List<WifiAccessPointItem> FilteredAccessPoints
+    {
+        get
+        {
+            var src = _res.AccessPoints ?? new List<WifiAccessPointItem>();
+            IEnumerable<WifiAccessPointItem> q = src;
+            if (_onlySuspects)
+            {
+                q = q.Where(a => a.IsSuspectedHotspot || a.IsOpenOrWeakSecurity || a.IsHiddenSsid);
+            }
+            if (!string.IsNullOrWhiteSpace(_searchText))
+            {
+                var term = _searchText.Trim();
+                q = q.Where(a =>
+                    a.DisplaySsid.Contains(term, StringComparison.OrdinalIgnoreCase)
+                    || a.Bssid.Contains(term, StringComparison.OrdinalIgnoreCase)
+                    || a.Vendor.Contains(term, StringComparison.OrdinalIgnoreCase)
+                    || a.Channel.ToString().Contains(term, StringComparison.OrdinalIgnoreCase)
+                    || a.Band.Contains(term, StringComparison.OrdinalIgnoreCase));
+            }
+            return q.ToList();
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        WifiService.OnStateChanged += HandleStateChanged;
+        Reload();
+        if (_state.TotalScansCount == 0)
+        {
+            await ScanNowAsync();
+        }
+    }
+
+    private void HandleStateChanged()
+    {
+        _ = InvokeAsync(() =>
+        {
+            Reload();
+            StateHasChanged();
+        });
+    }
+
+    private void Reload()
+    {
+        _cfg = WifiService.GetSettings();
+        _state = WifiService.GetState();
+        _res = _state.LastResult ?? new WifiRadarCheckResult();
+    }
+
+    private async Task ScanNowAsync()
+    {
+        if (_scanning) return;
+        _scanning = true;
+        try
+        {
+            var r = await WifiService.RunScanAsync("Thủ công", refreshRadio: true);
+            Reload();
+            NotificationService.Notify(
+                r.Status == "Critical" ? NotificationSeverity.Error : r.Status == "Warning" ? NotificationSeverity.Warning : NotificationSeverity.Success,
+                "Quét Radar Wi-Fi xong",
+                r.Summary);
+        }
+        finally
+        {
+            _scanning = false;
+        }
+    }
+
+    private async Task CaptureBaselineAsync()
+    {
+        _capturing = true;
+        try
+        {
+            var (ok, msg) = await WifiService.CaptureCurrentWifiBaselineAsync();
+            Reload();
+            NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Warning, "Kho Trạm Wi-Fi Chuẩn", msg);
+        }
+        finally
+        {
+            _capturing = false;
+        }
+    }
+
+    private void ToggleExamMode()
+    {
+        var next = !_cfg.StrictExamHotspotMode;
+        WifiService.SetStrictExamHotspotMode(next);
+        Reload();
+        NotificationService.Notify(
+            next ? NotificationSeverity.Warning : NotificationSeverity.Info,
+            "Chế độ Thi (Radar Wi-Fi)",
+            next ? "Đã BẬT chế độ nghiêm ngặt: Tự bắt Hotspot 4G (kể cả đổi tên) & sóng ẩn gần phòng thi!" : "Đã chuyển về chế độ tiêu chuẩn.");
+    }
+
+    private void SaveSettings()
+    {
+        WifiService.UpdateGeneralSettings(
+            _cfg.Enabled,
+            _cfg.PollIntervalSeconds,
+            _cfg.HotspotSignalThresholdPercent,
+            _cfg.StrictExamHotspotMode,
+            _cfg.LinkWithProxyExamMode,
+            _cfg.AlertOpenWifi,
+            _cfg.NotifyTelegram,
+            _cfg.SyncAlertsToIncidents,
+            _cfg.AlertCooldownMinutes);
+        Reload();
+        NotificationService.Notify(NotificationSeverity.Success, "Radar Wi-Fi", "Đã lưu cấu hình Radar Wi-Fi & Chống Hotspot.");
+    }
+
+    private void ApproveAp(WifiAccessPointItem ap)
+    {
+        var (ok, msg) = WifiService.ApproveAccessPoint(ap);
+        Reload();
+        NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Warning, "Kho Trạm Wi-Fi", msg);
+    }
+
+    private void TrustFromFinding(WifiFindingItem f)
+    {
+        var ap = _res.AccessPoints.FirstOrDefault(a => string.Equals(a.Bssid, f.Bssid, StringComparison.OrdinalIgnoreCase))
+                 ?? new WifiAccessPointItem { Ssid = f.Ssid, Bssid = f.Bssid, Authentication = f.Authentication, Vendor = f.Vendor };
+        ApproveAp(ap);
+    }
+
+    private void ProtectSsid(string ssid)
+    {
+        var (ok, msg) = WifiService.AddProtectedSsid(ssid);
+        Reload();
+        NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Warning, "Bảo vệ Evil Twin", msg);
+    }
+
+    private void AddManualProtectedSsid()
+    {
+        var (ok, msg) = WifiService.AddProtectedSsid(_newProtectedSsid);
+        if (ok) _newProtectedSsid = string.Empty;
+        Reload();
+        NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Warning, "Bảo vệ Evil Twin", msg);
+    }
+
+    private void RemoveProtected(string ssid) { WifiService.RemoveProtectedSsid(ssid); Reload(); }
+    private void RemoveTrusted(string bssid) { WifiService.RemoveTrustedAp(bssid); Reload(); }
+
+    private async Task ClearHistoryAsync()
+    {
+        var ok = await DialogService.Confirm("Xóa toàn bộ nhật ký phát hiện Wi-Fi Giả mạo & Hotspot?", "Xác nhận xóa nhật ký",
+            new ConfirmOptions { OkButtonText = "Xóa hết", CancelButtonText = "Hủy" });
+        if (ok != true) return;
+        WifiService.ClearEvents();
+        Reload();
+    }
+
+    private static void OnChannelRowRender(RowRenderEventArgs<WifiChannelStatItem> args)
+    {
+        if (args.Data.IsCurrentChannel)
+        {
+            args.Attributes["class"] = "soc-wifi-current-row";
+        }
+    }
+
+    private bool IsTrustedAp(string bssid)
+    {
+        var norm = SecurityWatchdogService.NormalizeMac(bssid);
+        return _cfg.TrustedAps.Any(t => string.Equals(SecurityWatchdogService.NormalizeMac(t.Bssid), norm, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private bool IsProtectedSsid(string ssid)
+        => _cfg.ProtectedSsids.Any(s => string.Equals(s, ssid, StringComparison.OrdinalIgnoreCase));
+
+    private static string StatusColor(string? status) => status switch
+    {
+        "Critical" => "#f43f5e",
+        "Warning" => "#f59e0b",
+        _ => "#2dd4bf"
+    };
+
+    private static string SignalColor(int sig) => sig switch
+    {
+        >= 75 => "#2dd4bf",
+        >= 50 => "#f59e0b",
+        _ => "#94a3b8"
+    };
+
+    private static string ChannelColor(string? level) => level switch
+    {
+        "Nghẽn nặng" => "#f43f5e",
+        "Trung bình" => "#f59e0b",
+        _ => "#2dd4bf"
+    };
+
+    private static BadgeStyle SeverityBadge(string? sev) => sev switch
+    {
+        "Critical" => BadgeStyle.Danger,
+        "Warning" => BadgeStyle.Warning,
+        "OK" => BadgeStyle.Success,
+        _ => BadgeStyle.Info
+    };
+
+    public void Dispose()
+    {
+        WifiService.OnStateChanged -= HandleStateChanged;
+    }
+}

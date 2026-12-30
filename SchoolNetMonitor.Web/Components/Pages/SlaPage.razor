@@ -1,0 +1,226 @@
+@page "/Sla"
+@page "/Sla/Index"
+@inject IServiceScopeFactory ScopeFactory
+@inject SlaReportService SlaService
+
+<PageTitle>Báo cáo SLA &amp; Uptime — SchoolNetMonitor</PageTitle>
+
+<RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Wrap="FlexWrap.Wrap" Gap="1rem" class="rz-mb-4">
+    <RadzenStack Gap="0.2rem">
+        <RadzenText TextStyle="TextStyle.H4" TagName="TagName.H1" style="margin:0; font-weight:800;">
+            Báo cáo SLA: Uptime %, MTTD &amp; MTTR
+        </RadzenText>
+        <RadzenText TextStyle="TextStyle.Body2" class="soc-muted" style="margin:0;">
+            Lưu tổng hợp dài hạn tới 90 ngày • Giai đoạn: <strong>@_report?.PeriodLabel</strong> • Cập nhật: @_report?.GeneratedAtVn (VN)
+        </RadzenText>
+    </RadzenStack>
+
+    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.6rem" Wrap="FlexWrap.Wrap">
+        <RadzenSelectBar @bind-Value="_days" TValue="int" Size="ButtonSize.Small" Change="OnDaysChangedAsync">
+            <Items>
+                <RadzenSelectBarItem Text="7 ngày" Value="7" />
+                <RadzenSelectBarItem Text="14 ngày" Value="14" />
+                <RadzenSelectBarItem Text="30 ngày" Value="30" />
+                <RadzenSelectBarItem Text="90 ngày" Value="90" />
+            </Items>
+        </RadzenSelectBar>
+        <RadzenButton Text="Làm mới" Icon="refresh" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small" Click="@(() => LoadSlaAsync())" />
+        <a href="/Sla/DownloadCsv?days=@_days" class="rz-button rz-button-sm rz-variant-outlined rz-info rz-shade-default" style="text-decoration:none; display:inline-flex; align-items:center; gap:5px; padding:6px 12px; height:32px;">
+            <RadzenIcon Icon="download" style="font-size:15px;" />
+            <span>Xuất CSV SLA</span>
+        </a>
+    </RadzenStack>
+</RadzenStack>
+
+@if (_report != null)
+{
+    <RadzenRow Gap="1rem" class="rz-mb-4">
+        <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+            <div class="soc-bento-kpi soc-kpi-teal">
+                <div class="soc-kpi-title">Độ sẵn sàng (Uptime)</div>
+                <div class="soc-kpi-num" style="color:@(_report.OverallUptimePercent >= 99 ? "#2dd4bf" : _report.OverallUptimePercent >= 95 ? "#fbbf24" : "#fb7185");">
+                    @_report.OverallUptimePercent%
+                </div>
+                <div class="soc-muted rz-mt-2">@_report.TotalSuccessfulChecks / @_report.TotalChecks lượt đạt (@_report.ActiveDaysCount ngày)</div>
+            </div>
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+            <div class="soc-bento-kpi soc-kpi-cyan">
+                <div class="soc-kpi-title">MTTD (Phát hiện TB)</div>
+                <div class="soc-kpi-num" style="font-size:23px; color:#38bdf8;">@_report.MttdFormatted</div>
+                <div class="soc-muted rz-mt-2">@_report.MttdBasisNote</div>
+            </div>
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+            <div class="soc-bento-kpi soc-kpi-violet">
+                <div class="soc-kpi-title">MTTR (Khắc phục TB)</div>
+                <div class="soc-kpi-num" style="font-size:23px; color:#c4b5fd;">@_report.MttrFormatted</div>
+                <div class="soc-muted rz-mt-2">Tính trên @_report.ResolvedIncidents sự cố đã đóng</div>
+            </div>
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+            <div class="soc-bento-kpi @(_report.OpenIncidents > 0 ? "soc-kpi-coral" : "soc-kpi-teal")">
+                <div class="soc-kpi-title">Sự cố &amp; Độ trễ TB</div>
+                <div class="soc-kpi-num">@_report.TotalIncidents <span style="font-size:14px; color:#94a3b8;">sự cố</span></div>
+                <div class="soc-muted rz-mt-2">Mở: @_report.OpenIncidents • Đóng: @_report.ResolvedIncidents • TB: @_report.OverallAvgLatencyMs ms</div>
+            </div>
+        </RadzenColumn>
+    </RadzenRow>
+
+    <!-- DAILY UPTIME WAVE & INCIDENTS CHART -->
+    <RadzenRow Gap="1rem" class="rz-mb-4">
+        <RadzenColumn Size="12" SizeLG="6">
+            <RadzenCard style="height:100%;">
+                <div class="soc-panel-header">
+                    <span class="soc-panel-title">
+                        <RadzenIcon Icon="trending_up" style="font-size:18px; color:#2dd4bf;" />
+                        <span>Xu hướng Uptime % theo Ngày</span>
+                    </span>
+                </div>
+                <div class="soc-m4-chart soc-wave-stage">
+                    <svg width="0" height="0" style="position:absolute; pointer-events:none;" aria-hidden="true">
+                        <defs>
+                            <linearGradient id="slaUptimeWaveGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stop-color="#14b8a6" stop-opacity="0.38" />
+                                <stop offset="65%" stop-color="#14b8a6" stop-opacity="0.08" />
+                                <stop offset="100%" stop-color="#14b8a6" stop-opacity="0.00" />
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                    <RadzenChart style="height:240px;">
+                        <RadzenAreaSeries Data="@_activeTrend" CategoryProperty="Label" ValueProperty="UptimePercent"
+                                          Title="Uptime (%)" Stroke="#2dd4bf" Fill="url(#slaUptimeWaveGrad)" StrokeWidth="2.8" Smooth="true">
+                            <RadzenMarkers MarkerType="MarkerType.Circle" />
+                        </RadzenAreaSeries>
+                        <RadzenCategoryAxis Padding="14" Formatter="@FormatSlaDateAxis" />
+                        <RadzenValueAxis Min="0" Max="100" FormatString="{0}%">
+                            <RadzenGridLines Visible="true" />
+                        </RadzenValueAxis>
+                        <RadzenLegend Visible="false" />
+                    </RadzenChart>
+                </div>
+            </RadzenCard>
+        </RadzenColumn>
+        <RadzenColumn Size="12" SizeLG="6">
+            <RadzenCard style="height:100%;">
+                <div class="soc-panel-header">
+                    <span class="soc-panel-title">
+                        <RadzenIcon Icon="bar_chart" style="font-size:18px; color:#fb7185;" />
+                        <span>Số Sự cố Phát sinh theo Ngày</span>
+                    </span>
+                </div>
+                <div class="soc-m4-chart">
+                    <RadzenChart style="height:240px;">
+                        <RadzenColumnSeries Data="@_activeTrend" CategoryProperty="Label" ValueProperty="IncidentsCount" Title="Số sự cố" Fill="#fb7185" />
+                        <RadzenCategoryAxis Padding="14" Formatter="@FormatSlaDateAxis" />
+                        <RadzenValueAxis Min="0">
+                            <RadzenGridLines Visible="true" />
+                        </RadzenValueAxis>
+                        <RadzenLegend Visible="false" />
+                    </RadzenChart>
+                </div>
+            </RadzenCard>
+        </RadzenColumn>
+    </RadzenRow>
+
+    <!-- ZONE & NODE SLA RADZEN GRIDS -->
+    <RadzenCard class="rz-mb-4">
+        <RadzenText TextStyle="TextStyle.Subtitle1" style="margin:0 0 10px; font-weight:700; text-transform:uppercase;">
+            Tổng hợp SLA theo Khu vực (Zone)
+        </RadzenText>
+        <RadzenDataGrid Data="@_report.ZoneSummaries" TItem="ZoneSlaItem" AllowSorting="true" Density="Density.Compact">
+            <Columns>
+                <RadzenDataGridColumn Property="ZoneName" Title="Khu vực" />
+                <RadzenDataGridColumn Property="NodesCount" Title="Thiết bị" Width="100px" />
+                <RadzenDataGridColumn Property="UptimePercent" Title="Uptime %" Width="130px">
+                    <Template Context="z">
+                        <RadzenBadge BadgeStyle="@UptimeStyle(z.UptimePercent)" Text="@($"{z.UptimePercent}%")" IsPill="true" />
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Property="AvgLatencyMs" Title="Độ trễ TB" Width="120px">
+                    <Template Context="z">@z.AvgLatencyMs ms</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Property="IncidentsCount" Title="Sự cố" Width="100px" />
+                <RadzenDataGridColumn Property="MttrMinutes" Title="MTTR" Width="120px">
+                    <Template Context="z">@(z.MttrMinutes.HasValue ? $"{z.MttrMinutes} phút" : "-")</Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+    </RadzenCard>
+
+    <RadzenCard>
+        <RadzenText TextStyle="TextStyle.Subtitle1" style="margin:0 0 10px; font-weight:700; text-transform:uppercase;">
+            Bảng SLA Chi tiết Từng Thiết bị (@_report.NodeSummaries.Count)
+        </RadzenText>
+        <RadzenDataGrid Data="@_report.NodeSummaries" TItem="NodeSlaItem" AllowSorting="true" AllowFiltering="true"
+                        FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" AllowPaging="true" PageSize="12" Density="Density.Compact">
+            <Columns>
+                <RadzenDataGridColumn Property="NodeName" Title="Thiết bị">
+                    <Template Context="n">
+                        <a href="/Nodes/Details/@n.NodeId" style="color:#38bdf8; font-weight:700; text-decoration:none;">@n.NodeName</a>
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Property="ZoneName" Title="Khu vực" Width="180px" />
+                <RadzenDataGridColumn Title="Đạt / Tổng" Width="125px" Sortable="false">
+                    <Template Context="n">@n.SuccessfulChecks / @n.TotalChecks</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Property="UptimePercent" Title="Uptime %" Width="125px">
+                    <Template Context="n">
+                        <RadzenBadge BadgeStyle="@UptimeStyle(n.UptimePercent)" Text="@($"{n.UptimePercent}%")" IsPill="true" />
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Title="Trễ TB / Max" Width="150px" Sortable="false">
+                    <Template Context="n">@n.AvgLatencyMs / @n.MaxLatencyMs ms</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Property="IncidentsCount" Title="Sự cố (Đóng)" Width="120px">
+                    <Template Context="n">@n.IncidentsCount (@n.ResolvedIncidentsCount)</Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn Property="SlaGrade" Title="Xếp loại SLA" Width="155px">
+                    <Template Context="n">
+                        <RadzenBadge BadgeStyle="@UptimeStyle(n.UptimePercent)" Text="@n.SlaGrade" IsPill="true" />
+                    </Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+    </RadzenCard>
+}
+
+@code {
+    private SlaReportViewModel? _report;
+    private List<DailyTrendPoint> _activeTrend = new();
+    private int _days = 7;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadSlaAsync();
+    }
+
+    private async Task OnDaysChangedAsync(int _)
+    {
+        await LoadSlaAsync();
+    }
+
+    private async Task LoadSlaAsync()
+    {
+        using var scope = ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        _report = await SlaService.BuildReportAsync(db, _days);
+        _activeTrend = _report.DailyTrend.Where(d => d.TotalChecks > 0 || d.IncidentsCount > 0).ToList();
+        if (_activeTrend.Count == 0)
+        {
+            _activeTrend = _report.DailyTrend.TakeLast(7).ToList();
+        }
+    }
+
+    private string FormatSlaDateAxis(object value)
+    {
+        var label = value?.ToString() ?? string.Empty;
+        if (_activeTrend.Count <= 8) return label;
+        var idx = _activeTrend.FindIndex(d => d.Label == label);
+        if (idx < 0) return string.Empty;
+        var step = Math.Max(1, (int)Math.Ceiling(_activeTrend.Count / 7.0));
+        return (idx == 0 || idx == _activeTrend.Count - 1 || idx % step == 0) ? label : string.Empty;
+    }
+
+    private static BadgeStyle UptimeStyle(double pct) => pct >= 99 ? BadgeStyle.Success : pct >= 95 ? BadgeStyle.Warning : BadgeStyle.Danger;
+}

@@ -1,0 +1,284 @@
+@page "/Syslog"
+@page "/Syslog/Index"
+@implements IDisposable
+@inject IServiceScopeFactory ScopeFactory
+@inject SyslogCollectorService SyslogService
+@inject RealNetworkInspectorService Inspector
+@inject NotificationService NotificationService
+@inject DialogService DialogService
+@inject IJSRuntime Js
+
+<PageTitle>Trạm Syslog Real-time — SchoolNetMonitor</PageTitle>
+
+<RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Wrap="FlexWrap.Wrap" Gap="1rem" class="rz-mb-4">
+    <RadzenStack Gap="0.2rem">
+        <RadzenText TextStyle="TextStyle.H4" TagName="TagName.H1" style="margin:0; font-weight:800;">
+            Trạm Thu gom Syslog Real-time — SIEM Mini
+        </RadzenText>
+        <RadzenText TextStyle="TextStyle.Body2" class="soc-muted" style="margin:0;">
+            Lắng nghe UDP Syslog (RFC 3164 / RFC 5424), chạy luật IDS tức thời (SYS-4001..4006) và đẩy sự kiện mới tự động lên bảng.
+        </RadzenText>
+    </RadzenStack>
+    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem">
+        <RadzenBadge BadgeStyle="@(_rt.IsListening ? BadgeStyle.Success : BadgeStyle.Light)"
+                     Text="@(_rt.IsListening ? $"UDP :{_rt.ListenPort} • LIVE" : "ĐANG DỪNG")" IsPill="true" />
+        @if (_rt.IsListening)
+        {
+            <RadzenButton Text="Dừng Syslog" Icon="stop" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Click="StopCollector" />
+        }
+        else
+        {
+            <RadzenButton Text="@($"Bật UDP :{_cfg.ListenPort}")" Icon="play_arrow" ButtonStyle="ButtonStyle.Success" Size="ButtonSize.Small" Click="StartCollector" />
+        }
+    </RadzenStack>
+</RadzenStack>
+
+@if (!string.IsNullOrEmpty(_rt.LastError))
+{
+    <RadzenAlert AlertStyle="AlertStyle.Danger" class="rz-mb-4">@_rt.LastError</RadzenAlert>
+}
+
+<RadzenRow Gap="1rem" class="rz-mb-4">
+    <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+        <div class="soc-bento-kpi @(_rt.IsListening ? "soc-kpi-teal" : "soc-kpi-violet")">
+            <div class="soc-kpi-title">Trạm Thu gom UDP</div>
+            <div class="soc-kpi-num" style="color:@(_rt.IsListening ? "#2dd4bf" : "#94a3b8");">@(_rt.IsListening ? $"UDP :{_rt.ListenPort}" : "OFFLINE")</div>
+            <div class="soc-muted rz-mt-2">Nhận: @_rt.TotalReceivedSession • Chặn Spam/IP lạ: @(_rt.DroppedRateLimitSession + _rt.DroppedWhitelistSession)</div>
+        </div>
+    </RadzenColumn>
+    <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+        <div class="soc-bento-kpi soc-kpi-cyan">
+            <div class="soc-kpi-title">Tổng Sự kiện Lưu SQLite</div>
+            <div class="soc-kpi-num">@_totalStored</div>
+            <div class="soc-muted rz-mt-2">Từ @_uniqueSources thiết bị / nguồn IP gửi về</div>
+        </div>
+    </RadzenColumn>
+    <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+        <div class="soc-bento-kpi @(_highSeverityCount > 0 ? "soc-kpi-rose" : "soc-kpi-teal")">
+            <div class="soc-kpi-title">Mức Nghiêm trọng (≤ Error)</div>
+            <div class="soc-kpi-num" style="color:#fb7185;">@_highSeverityCount</div>
+            <div class="soc-muted rz-mt-2">Emergency / Alert / Critical / Error</div>
+        </div>
+    </RadzenColumn>
+    <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+        <div class="soc-bento-kpi soc-kpi-coral">
+            <div class="soc-kpi-title">Khớp Luật IDS Syslog</div>
+            <div class="soc-kpi-num" style="color:#fbbf24;">@_idsMatchedCount</div>
+            <div class="soc-muted rz-mt-2">6 bộ luật IDS tức thời (SYS-4001..4006)</div>
+        </div>
+    </RadzenColumn>
+</RadzenRow>
+
+<!-- COLLAPSIBLE TEST TOOLS & PORT CONFIG BAR (KEEPS LIVE SYSLOG STREAM RIGHT BELOW KPIS) -->
+<div class="rz-mb-4">
+    <div class="soc-collapsible-bar" @onclick="@(() => _showTools = !_showTools)">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <RadzenIcon Icon="build" style="font-size:18px; color:#a78bfa;" />
+            <strong style="font-size:13.5px; color:#f1f5f9;">Công cụ Gửi Gói UDP Kiểm thử, Lệnh Cisco/MikroTik &amp; Cấu hình Cổng</strong>
+            <span class="soc-cat-tag teal">UDP @_lanIp:@_rt.ListenPort</span>
+        </div>
+        <span style="display:inline-flex; align-items:center; gap:4px; font-size:12.5px; font-weight:700; color:#5eead4;">
+            <span>@(_showTools ? "Thu gọn" : "Mở công cụ & cấu hình")</span>
+            <RadzenIcon Icon="@(_showTools ? "expand_less" : "expand_more")" style="font-size:18px;" />
+        </span>
+    </div>
+
+    @if (_showTools)
+    {
+        <RadzenRow Gap="1rem" class="rz-mt-2">
+            <RadzenColumn Size="12" SizeLG="6">
+                <RadzenCard style="height:100%;">
+                    <div class="soc-panel-header">
+                        <span class="soc-panel-title">
+                            <RadzenIcon Icon="podcasts" style="font-size:18px; color:#2dd4bf;" />
+                            <span>Gửi Gói UDP Thật Kiểm thử &amp; Lệnh Thiết bị</span>
+                        </span>
+                    </div>
+                    <RadzenStack Orientation="Orientation.Horizontal" Wrap="FlexWrap.Wrap" Gap="0.45rem" class="rz-mb-3">
+                        <RadzenButton Text="UDP: SSH Brute-Force" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Danger" Disabled="@(!_rt.IsListening)" Click="@(() => SendTestAsync("ssh"))" />
+                        <RadzenButton Text="UDP: Switch Link-Down" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Danger" Disabled="@(!_rt.IsListening)" Click="@(() => SendTestAsync("linkdown"))" />
+                        <RadzenButton Text="UDP: Firewall Block" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Warning" Disabled="@(!_rt.IsListening)" Click="@(() => SendTestAsync("firewall"))" />
+                        <RadzenButton Text="UDP: DHCP Info" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Secondary" Disabled="@(!_rt.IsListening)" Click="@(() => SendTestAsync("info"))" />
+                    </RadzenStack>
+                    <div style="font-size:12px; color:#cbd5e1; background:#060b16; border:1px solid #1e293b; border-radius:8px; padding:10px; line-height:1.65;">
+                        <div><strong>• Cisco IOS:</strong> <code>logging host @_lanIp transport udp port @_rt.ListenPort</code></div>
+                        <div><strong>• MikroTik:</strong> <code>/system logging action set remote remote=@_lanIp remote-port=@_rt.ListenPort</code></div>
+                        <div><strong>• Linux rsyslog:</strong> <code>*.* @@@(_lanIp):@_rt.ListenPort</code></div>
+                    </div>
+                </RadzenCard>
+            </RadzenColumn>
+
+            <RadzenColumn Size="12" SizeLG="6">
+                <RadzenCard style="height:100%;">
+                    <div class="soc-panel-header">
+                        <span class="soc-panel-title">
+                            <RadzenIcon Icon="tune" style="font-size:18px; color:#a78bfa;" />
+                            <span>Cấu hình Cổng UDP &amp; Telegram</span>
+                        </span>
+                    </div>
+                    <RadzenRow Gap="0.75rem" class="rz-mb-3">
+                        <RadzenColumn Size="4">
+                            <RadzenFormField Text="Cổng UDP (5514)" style="width:100%;">
+                                <RadzenNumeric @bind-Value="_cfg.ListenPort" Min="1" Max="65535" style="width:100%;" />
+                            </RadzenFormField>
+                        </RadzenColumn>
+                        <RadzenColumn Size="4">
+                            <RadzenFormField Text="Cooldown Telegram (s)" style="width:100%;">
+                                <RadzenNumeric @bind-Value="_cfg.AlertCooldownSeconds" Min="5" Max="3600" style="width:100%;" />
+                            </RadzenFormField>
+                        </RadzenColumn>
+                        <RadzenColumn Size="4">
+                            <RadzenFormField Text="Chống Flood (gói/phút/IP)" style="width:100%;">
+                                <RadzenNumeric @bind-Value="_cfg.MaxEventsPerIpPerMinute" Min="10" Max="10000" style="width:100%;" />
+                            </RadzenFormField>
+                        </RadzenColumn>
+                        <RadzenColumn Size="12">
+                            <RadzenFormField Text="Danh sách IP / Dải mạng Whitelist (cách nhau dấu phẩy, VD: 127.0.0.1, 192.168.1.)" style="width:100%;">
+                                <RadzenTextBox @bind-Value="_cfg.AllowedSourceIpsCsv" style="width:100%;" />
+                            </RadzenFormField>
+                        </RadzenColumn>
+                    </RadzenRow>
+                    <RadzenStack Orientation="Orientation.Horizontal" Wrap="FlexWrap.Wrap" Gap="1.2rem" class="rz-mb-3">
+                        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem"><RadzenSwitch @bind-Value="_cfg.AutoStart" /><span>Tự bật khi mở web</span></RadzenStack>
+                        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem"><RadzenSwitch @bind-Value="_cfg.AlertTelegramOnHighSeverity" /><span>Báo Telegram sự cố / IDS</span></RadzenStack>
+                        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem"><RadzenSwitch @bind-Value="_cfg.EnableIpWhitelist" /><span>Chỉ nhận từ IP Whitelist</span></RadzenStack>
+                    </RadzenStack>
+                    <RadzenButton Text="Lưu cấu hình Syslog" Icon="save" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Primary" Click="SaveSettings" />
+                </RadzenCard>
+            </RadzenColumn>
+        </RadzenRow>
+    }
+</div>
+
+<RadzenCard>
+    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Wrap="FlexWrap.Wrap" Gap="0.5rem" class="rz-mb-3">
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.75rem">
+            <RadzenText TextStyle="TextStyle.Subtitle1" style="margin:0; font-weight:700; text-transform:uppercase;">Luồng Sự kiện Syslog Thời gian thực</RadzenText>
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.4rem">
+                <RadzenSwitch @bind-Value="_idsOnly" Change="@((bool _) => LoadEventsAsync())" />
+                <span style="font-size:12.5px;">Chỉ xem khớp IDS</span>
+            </RadzenStack>
+        </RadzenStack>
+        <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem">
+            <RadzenButton Text="Xuất CSV" Icon="download" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Info" Click="ExportCsvAsync" />
+            <RadzenButton Text="Xóa lịch sử" Icon="delete" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Danger" Click="ClearAllAsync" />
+        </RadzenStack>
+    </RadzenStack>
+
+    <RadzenDataGrid Data="@_events" TItem="SyslogEvent" AllowSorting="true" AllowFiltering="true"
+                    FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" AllowPaging="true" PageSize="15"
+                    Density="Density.Compact" EmptyText="Chưa có bản ghi Syslog nào. Hãy bấm nút Gửi UDP ở trên để kiểm thử!">
+        <Columns>
+            <RadzenDataGridColumn Property="ReceivedAtVn" Title="Thời gian" Width="140px">
+                <Template Context="e"><div>@e.ReceivedAtVn</div><div class="soc-muted">@e.Format • @e.FacilityName</div></Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn Property="SeverityName" Title="Mức độ" Width="115px">
+                <Template Context="e"><RadzenBadge BadgeStyle="@SevBadge(e.SeverityCode)" Text="@($"{e.SeverityName} ({e.SeverityCode})")" IsPill="true" /></Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn Property="Hostname" Title="Nguồn / Host" Width="160px">
+                <Template Context="e"><strong>@e.Hostname</strong><div class="soc-muted"><code>@e.SourceIp</code></div></Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn Property="AppName" Title="App" Width="105px" />
+            <RadzenDataGridColumn Property="IdsRuleId" Title="Cảnh báo IDS" Width="210px">
+                <Template Context="e">
+                    @if (!string.IsNullOrEmpty(e.IdsRuleId))
+                    {
+                        <RadzenBadge BadgeStyle="@(e.IdsSeverity == "Critical" ? BadgeStyle.Danger : BadgeStyle.Warning)" Text="@e.IdsRuleId" IsPill="true" />
+                        <div style="font-size:11.5px; color:#fca5a5; white-space:normal;">@e.IdsAlertTitle</div>
+                    }
+                    else { <span class="soc-muted">-</span> }
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn Property="Message" Title="Nội dung Syslog">
+                <Template Context="e"><code style="white-space:normal; word-break:break-word; font-size:12px;">@e.Message</code></Template>
+            </RadzenDataGridColumn>
+        </Columns>
+    </RadzenDataGrid>
+</RadzenCard>
+
+@code {
+    private SyslogSettings _cfg = new();
+    private SyslogRuntimeStatus _rt = new();
+    private List<SyslogEvent> _events = new();
+    private string _lanIp = "127.0.0.1";
+    private bool _idsOnly;
+    private bool _showTools;
+    private int _totalStored, _highSeverityCount, _idsMatchedCount, _uniqueSources;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var net = Inspector.GetActiveNetworkProfile();
+        _lanIp = string.IsNullOrWhiteSpace(net.LocalIpAddress) ? "127.0.0.1" : net.LocalIpAddress;
+        _cfg = SyslogService.GetSettings();
+        _rt = SyslogService.GetRuntimeStatus();
+        SyslogService.OnEventReceived += HandleLiveSyslog;
+        await LoadEventsAsync();
+    }
+
+    private void HandleLiveSyslog(SyslogEvent ev)
+    {
+        _ = InvokeAsync(() =>
+        {
+            _rt = SyslogService.GetRuntimeStatus();
+            _totalStored++;
+            if (ev.SeverityCode <= 3) _highSeverityCount++;
+            if (!string.IsNullOrEmpty(ev.IdsRuleId)) _idsMatchedCount++;
+            if (!_idsOnly || !string.IsNullOrEmpty(ev.IdsRuleId))
+            {
+                _events.Insert(0, ev);
+                if (_events.Count > 200) _events.RemoveAt(_events.Count - 1);
+                _events = _events.ToList();
+            }
+            StateHasChanged();
+        });
+    }
+
+    private async Task LoadEventsAsync()
+    {
+        using var scope = ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var q = db.SyslogEvents.AsNoTracking().AsQueryable();
+        if (_idsOnly) q = q.Where(e => e.IdsRuleId != "");
+        _events = await q.OrderByDescending(e => e.Id).Take(200).ToListAsync();
+
+        var stats = await db.SyslogEvents.AsNoTracking().Select(e => new { e.SeverityCode, e.SourceIp, HasIds = e.IdsRuleId != "" }).ToListAsync();
+        _totalStored = stats.Count;
+        _highSeverityCount = stats.Count(x => x.SeverityCode <= 3);
+        _idsMatchedCount = stats.Count(x => x.HasIds);
+        _uniqueSources = stats.Select(x => x.SourceIp).Distinct().Count();
+    }
+
+    private void StartCollector() { var (ok, msg) = SyslogService.Start(); _rt = SyslogService.GetRuntimeStatus(); NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Error, "Syslog", msg); }
+    private void StopCollector() { var (_, msg) = SyslogService.Stop(); _rt = SyslogService.GetRuntimeStatus(); NotificationService.Notify(NotificationSeverity.Info, "Syslog", msg); }
+    private void SaveSettings() { var (ok, msg) = SyslogService.UpdateSettings(_cfg.ListenPort, _cfg.AutoStart, _cfg.AlertTelegramOnHighSeverity, _cfg.AlertMinSeverityCode, _cfg.AlertCooldownSeconds, _cfg.MaxEventsPerIpPerMinute, _cfg.EnableIpWhitelist, _cfg.AllowedSourceIpsCsv); _rt = SyslogService.GetRuntimeStatus(); NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Error, "Syslog", msg); }
+
+    private async Task SendTestAsync(string preset)
+    {
+        var (ok, msg) = await SyslogService.SendRealUdpSelfTestAsync(preset);
+        NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Error, "UDP Syslog Test", msg);
+    }
+
+    private async Task ClearAllAsync()
+    {
+        var ok = await DialogService.Confirm("Xóa toàn bộ lịch sử sự kiện Syslog trong cơ sở dữ liệu SQLite?", "Xác nhận xóa Syslog",
+            new ConfirmOptions { OkButtonText = "Xóa hết", CancelButtonText = "Hủy" });
+        if (ok != true) return;
+
+        using var scope = ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await db.Database.ExecuteSqlRawAsync("DELETE FROM \"SyslogEvents\";");
+        await LoadEventsAsync();
+        NotificationService.Notify(NotificationSeverity.Info, "Syslog", "Đã xóa lịch sử sự kiện.");
+    }
+
+    private async Task ExportCsvAsync()
+    {
+        var bytes = SyslogService.BuildCsvBytes(_events);
+        var name = $"schoolnet-syslog-{VietnamTimeHelper.Format(DateTime.UtcNow, "yyyyMMdd-HHmmss")}.csv";
+        await Js.InvokeVoidAsync("schoolNetHelpers.downloadBytes", name, "text/csv;charset=utf-8", Convert.ToBase64String(bytes));
+    }
+
+    private static BadgeStyle SevBadge(int c) => c <= 3 ? BadgeStyle.Danger : c == 4 ? BadgeStyle.Warning : c <= 6 ? BadgeStyle.Success : BadgeStyle.Light;
+
+    public void Dispose() => SyslogService.OnEventReceived -= HandleLiveSyslog;
+}

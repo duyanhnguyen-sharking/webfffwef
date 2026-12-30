@@ -1,0 +1,202 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject MonitoringStateService StateService
+@inject IServiceScopeFactory ScopeFactory
+@inject NotificationService NotificationService
+@inject NavigationManager Nav
+
+<RadzenComponents />
+
+<RadzenLayout style="min-height: 100vh;">
+    <RadzenHeader>
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween"
+                     Wrap="FlexWrap.Wrap" Gap="0.75rem" class="rz-px-4 rz-py-2">
+            <!-- LEFT: BRAND & LIVE PILL -->
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.65rem">
+                <RadzenSidebarToggle Click="@(() => _sidebarExpanded = !_sidebarExpanded)" />
+                <a href="/" style="display:inline-flex; align-items:center; gap:0.6rem; text-decoration:none;">
+                    <span class="soc-brand-icon">
+                        <RadzenIcon Icon="shield" style="font-size:19px;" />
+                    </span>
+                    <span style="font-weight:800; font-size:16px; color:var(--soc-text-strong); letter-spacing:-0.01em;">
+                        SchoolNetMonitor
+                    </span>
+                </a>
+                <span class="soc-live-pill @(StateService.AutoScanEnabled ? "" : "paused")">
+                    <span class="soc-live-dot"></span>
+                    <span>@(StateService.AutoScanEnabled ? "LIVE • Trực tuyến" : "TẠM DỪNG")</span>
+                </span>
+            </RadzenStack>
+
+            <!-- RIGHT: SCAN CTA, HEALTH CHIP & USER ROLE -->
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap">
+                <RadzenButton Text="Quét Hệ thống" Icon="radar" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Primary"
+                              IsBusy="_quickScanning" Click="RunQuickSystemScanAsync" />
+                <a href="/Incidents" class="soc-health-chip @HealthChipClass" style="text-decoration:none;">
+                    <span class="soc-live-dot" style="@HealthDotStyle"></span>
+                    <span>@HealthChipText</span>
+                </a>
+                <AuthorizeView>
+                    <Authorized Context="auth">
+                        @{
+                            var isAdmin = auth.User.IsInRole("Admin");
+                        }
+                        <span class="soc-cat-tag @(isAdmin ? "teal" : "violet")" style="padding:4px 9px; font-size:11.5px;">
+                            <RadzenIcon Icon="@(isAdmin ? "admin_panel_settings" : "visibility")" style="font-size:14px;" />
+                            <span>@auth.User.Identity?.Name (@(isAdmin ? "Admin" : "Viewer"))</span>
+                        </span>
+                        <a href="/auth/logout" title="Đăng xuất"
+                           style="display:inline-flex; align-items:center; gap:4px; padding:4px 9px; border-radius:8px; font-size:11.5px; font-weight:700; text-decoration:none; color:#fca5a5; border:1px solid rgba(244,63,94,0.32); background:rgba(244,63,94,0.10);">
+                            <RadzenIcon Icon="logout" style="font-size:13px;" />
+                            <span>Thoát</span>
+                        </a>
+                    </Authorized>
+                </AuthorizeView>
+            </RadzenStack>
+        </RadzenStack>
+    </RadzenHeader>
+
+    <RadzenSidebar @bind-Expanded="@_sidebarExpanded" style="width: 248px;">
+        <div class="soc-sidebar-scroll">
+            <RadzenPanelMenu>
+                <RadzenPanelMenuItem Text="Giám sát Hạ tầng" Icon="radar" Expanded="@(_activeGroup == "infra")">
+                    <RadzenPanelMenuItem Text="Tổng quan Hạ tầng" Icon="dashboard" Path="/" />
+                    <RadzenPanelMenuItem Text="Thiết bị & Dò quét LAN" Icon="devices" Path="/Nodes" />
+                    <RadzenPanelMenuItem Text="Switch / Router SNMP v2c" Icon="router" Path="/SnmpMonitor" />
+                    <RadzenPanelMenuItem Text="Kết nối & Lưu lượng Thật" Icon="speed" Path="/Traffic" />
+                </RadzenPanelMenuItem>
+
+                <RadzenPanelMenuItem Text="Proxy & An ninh Mạng" Icon="security" Expanded="@(_activeGroup == "security")">
+                    <RadzenPanelMenuItem Text="Kiểm tra Proxy & Cổng LAN" Icon="policy" Path="/SecurityAudit" />
+                    <RadzenPanelMenuItem Text="Forward Proxy & Phòng thi" Icon="shield" Path="/ProxyServer" />
+                    <RadzenPanelMenuItem Text="Máy trạm Phòng thi (Agent)" Icon="desktop_windows" Path="/LabAgents" />
+                    <RadzenPanelMenuItem Text="Giám sát An ninh Định kỳ" Icon="verified_user" Path="/SecurityWatchdog" />
+                    <RadzenPanelMenuItem Text="Giám sát USB & Phần cứng" Icon="usb" Path="/UsbGuard" />
+                    <RadzenPanelMenuItem Text="Radar Wi-Fi & Hotspot" Icon="wifi_tethering" Path="/WifiRadar" />
+                    <RadzenPanelMenuItem Text="Bảo mật Tên miền & Email" Icon="dns" Path="/DomainSecurity" />
+                </RadzenPanelMenuItem>
+
+                <RadzenPanelMenuItem Text="IDS, Syslog & Gói tin" Icon="troubleshoot" Expanded="@(_activeGroup == "ids")">
+                    <RadzenPanelMenuItem Text="Phân tích Log & IDS Chữ ký" Icon="article" Path="/LogIds" />
+                    <RadzenPanelMenuItem Text="Trạm Syslog Real-time" Icon="podcasts" Path="/Syslog" />
+                    <RadzenPanelMenuItem Text="Phân tích Gói tin (.pcap)" Icon="hub" Path="/PacketAnalyzer" />
+                </RadzenPanelMenuItem>
+
+                <RadzenPanelMenuItem Text="ML, SLA & Chất lượng" Icon="analytics" Expanded="@(_activeGroup == "ml")">
+                    <RadzenPanelMenuItem Text="Đánh giá Thực nghiệm AI" Icon="psychology" Path="/AiBenchmark" />
+                    <RadzenPanelMenuItem Text="Báo cáo SLA & Uptime" Icon="assessment" Path="/Sla" />
+                    <RadzenPanelMenuItem Text="Chất lượng Internet (ISP)" Icon="public" Path="/IspQuality" />
+                </RadzenPanelMenuItem>
+
+                <RadzenPanelMenuItem Text="Vận hành & Cấu hình" Icon="tune" Expanded="@(_activeGroup == "ops")">
+                    <RadzenPanelMenuItem Text="Sự cố & Cảnh báo" Icon="notifications_active" Path="/Incidents" />
+                    <RadzenPanelMenuItem Text="Cửa sổ Bảo trì" Icon="schedule" Path="/Maintenance" />
+                    <RadzenPanelMenuItem Text="Cài đặt Ngưỡng & Telegram" Icon="settings" Path="/Settings" />
+                </RadzenPanelMenuItem>
+            </RadzenPanelMenu>
+        </div>
+
+        <a href="/Incidents" class="soc-sidebar-footer" style="text-decoration:none;">
+            <span class="soc-sidebar-footer-icon">
+                <RadzenIcon Icon="verified_user" style="font-size:18px;" />
+            </span>
+            <div style="min-width:0; flex:1;">
+                <div style="font-size:12.5px; font-weight:800; color:#ffffff; line-height:1.2;">SOC • .NET 8 Radzen</div>
+                <div style="font-size:11px; color:#5eead4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                    @(_openAlerts > 0 ? $"Đang mở {_openAlerts} sự cố • Rủi ro {_riskScore}/100" : $"Bảo mật tốt • Rủi ro {_riskScore}/100")
+                </div>
+            </div>
+            <RadzenIcon Icon="chevron_right" style="font-size:16px; color:#94a3b8;" />
+        </a>
+    </RadzenSidebar>
+
+    <RadzenBody>
+        @Body
+    </RadzenBody>
+</RadzenLayout>
+
+@code {
+    private bool _sidebarExpanded = true;
+    private bool _quickScanning;
+    private int _openAlerts;
+    private int _riskScore;
+    private string _activeGroup = "infra";
+
+    private string HealthChipClass => _openAlerts > 0 || _riskScore >= 50 ? "crit" : _riskScore >= 25 ? "warn" : "";
+    private string HealthChipText => _openAlerts > 0 ? $"Cảnh báo: {_openAlerts} sự cố" : "Hệ thống: Bình thường";
+    private string HealthDotStyle => _openAlerts > 0
+        ? "background:#f43f5e; box-shadow:0 0 8px #f43f5e;"
+        : _riskScore >= 25
+            ? "background:#f97316; box-shadow:0 0 8px #f97316;"
+            : "";
+
+    protected override void OnInitialized()
+    {
+        _activeGroup = DetectGroupFromUri(Nav.Uri);
+        Nav.LocationChanged += OnLocationChanged;
+        StateService.OnSnapshotUpdated += OnSnapshotUpdated;
+    }
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        var nextGroup = DetectGroupFromUri(e.Location);
+        if (nextGroup != _activeGroup)
+        {
+            _activeGroup = nextGroup;
+            _ = InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private static string DetectGroupFromUri(string uri)
+    {
+        var path = new Uri(uri).AbsolutePath.Trim('/').ToLowerInvariant();
+        if (path.StartsWith("securityaudit") || path.StartsWith("proxyserver") || path.StartsWith("labagents")
+            || path.StartsWith("securitywatchdog") || path.StartsWith("usbguard") || path.StartsWith("wifiradar")
+            || path.StartsWith("domainsecurity"))
+            return "security";
+        if (path.StartsWith("logids") || path.StartsWith("syslog") || path.StartsWith("packetanalyzer"))
+            return "ids";
+        if (path.StartsWith("aibenchmark") || path.StartsWith("sla") || path.StartsWith("ispquality"))
+            return "ml";
+        if (path.StartsWith("incidents") || path.StartsWith("maintenance") || path.StartsWith("settings"))
+            return "ops";
+        return "infra";
+    }
+
+    private void OnSnapshotUpdated(DashboardSnapshotDto snap)
+    {
+        _openAlerts = snap.ActiveAlertsCount;
+        _riskScore = snap.RiskScore;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private async Task RunQuickSystemScanAsync()
+    {
+        if (_quickScanning) return;
+        _quickScanning = true;
+        try
+        {
+            using var scope = ScopeFactory.CreateScope();
+            var cycle = scope.ServiceProvider.GetRequiredService<MonitoringCycleService>();
+            var checkedCount = await cycle.ExecuteCycleAsync();
+            var snap = await cycle.BuildSnapshotAsync();
+            _openAlerts = snap.ActiveAlertsCount;
+            _riskScore = snap.RiskScore;
+            NotificationService.Notify(NotificationSeverity.Success, "Quét hệ thống hoàn tất", $"Đã kiểm tra {checkedCount} thiết bị thật.");
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(NotificationSeverity.Error, "Lỗi quét hệ thống", ex.Message);
+        }
+        finally
+        {
+            _quickScanning = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        Nav.LocationChanged -= OnLocationChanged;
+        StateService.OnSnapshotUpdated -= OnSnapshotUpdated;
+    }
+}

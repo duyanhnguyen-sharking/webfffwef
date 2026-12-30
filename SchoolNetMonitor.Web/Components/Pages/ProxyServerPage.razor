@@ -1,0 +1,425 @@
+@page "/ProxyServer"
+@page "/ProxyServer/Index"
+@attribute [Authorize(Roles = "Admin")]
+@using System.Net
+@inject SchoolNetProxyService ProxyService
+@inject RealNetworkInspectorService Inspector
+@inject NotificationService NotificationService
+@inject DialogService DialogService
+@inject NavigationManager Nav
+@inject IJSRuntime Js
+
+<PageTitle>Forward Proxy &amp; Phòng thi — SchoolNetMonitor</PageTitle>
+
+<RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Wrap="FlexWrap.Wrap" Gap="1rem" class="rz-mb-4">
+    <RadzenStack Gap="0.2rem">
+        <RadzenText TextStyle="TextStyle.H4" TagName="TagName.H1" style="margin:0; font-weight:800;">
+            SchoolNet Forward Proxy &amp; Chế độ Phòng thi
+        </RadzenText>
+        <RadzenText TextStyle="TextStyle.Body2" class="soc-muted" style="margin:0;">
+            Máy chủ HTTP/HTTPS CONNECT Forward Proxy thật — lọc tên miền phòng thi, ghi Squid Access Log và nối thẳng sang IDS <code>/LogIds</code>.
+        </RadzenText>
+    </RadzenStack>
+
+    <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem" Wrap="FlexWrap.Wrap">
+        @if (_rt.IsRunning)
+        {
+            <RadzenButton Text="@($"Dừng Proxy ({_rt.ListenEndpoint})")" Icon="stop_circle" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Click="StopProxy" />
+        }
+        else
+        {
+            <RadzenButton Text="@($"Bật Forward Proxy (:{_cfg.ListenPort})")" Icon="play_circle" ButtonStyle="ButtonStyle.Success" Size="ButtonSize.Small" Click="StartProxy" />
+        }
+        <RadzenButton Text="@(_cfg.ExamModeEnabled ? "Đang BẬT Phòng thi (Tắt)" : $"Bật Chế độ Phòng thi ({ExamRuleCount} luật)")"
+                      Icon="school" ButtonStyle="@(_cfg.ExamModeEnabled ? ButtonStyle.Danger : ButtonStyle.Warning)" Size="ButtonSize.Small" Click="ToggleExamMode" />
+    </RadzenStack>
+</RadzenStack>
+
+@if (!string.IsNullOrEmpty(_rt.LastError))
+{
+    <RadzenAlert AlertStyle="AlertStyle.Danger" Variant="Variant.Flat" Shade="Shade.Dark" class="rz-mb-4">@_rt.LastError</RadzenAlert>
+}
+
+<RadzenRow Gap="1rem" class="rz-mb-4">
+    <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+        <div class="soc-bento-kpi @(_rt.IsRunning ? "soc-kpi-teal" : "soc-kpi-violet")">
+            <div class="soc-kpi-title">Trạng thái Proxy</div>
+            <div class="soc-kpi-num" style="color:@(_rt.IsRunning ? "#2dd4bf" : "#94a3b8");">@(_rt.IsRunning ? "ĐANG CHẠY" : "ĐANG DỪNG")</div>
+            <div class="soc-muted rz-mt-2">@(_rt.IsRunning ? $"{_rt.ListenEndpoint} • {_rt.StartedAtVn}" : $"Cổng chờ :{_cfg.ListenPort}")</div>
+        </div>
+    </RadzenColumn>
+    <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+        <div class="soc-bento-kpi soc-kpi-cyan">
+            <div class="soc-kpi-title">Tổng Yêu cầu qua Proxy</div>
+            <div class="soc-kpi-num">@_rt.TotalRequests</div>
+            <div class="soc-muted rz-mt-2">Cho phép: <strong style="color:#2dd4bf;">@_rt.AllowedRequests</strong> • Chặn: <strong style="color:#fb7185;">@_rt.BlockedRequests</strong></div>
+        </div>
+    </RadzenColumn>
+    <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+        <div class="soc-bento-kpi @(_cfg.ExamModeEnabled ? "soc-kpi-coral" : "soc-kpi-violet")">
+            <div class="soc-kpi-title">Chính sách Hiệu lực</div>
+            <div class="soc-kpi-num" style="color:@(_cfg.ExamModeEnabled ? "#fbbf24" : "#c4b5fd");">@ActiveRuleCount <span style="font-size:15px;">luật</span></div>
+            <div class="soc-muted rz-mt-2">@(_cfg.ExamModeEnabled ? "Chế độ Phòng thi: ĐANG BẬT" : "Chế độ Thường")</div>
+        </div>
+    </RadzenColumn>
+    <RadzenColumn Size="12" SizeSM="6" SizeLG="3">
+        <div class="soc-bento-kpi soc-kpi-teal">
+            <div class="soc-kpi-title">Lưu lượng &amp; Tunnel</div>
+            <div class="soc-kpi-num">@FormatBytes(_rt.TotalBytesTransferred)</div>
+            <div class="soc-muted rz-mt-2">Đang mở: <strong>@_rt.ActiveTunnels</strong> • Squid Log: @FormatBytes(_rt.SquidLogSizeBytes)</div>
+        </div>
+    </RadzenColumn>
+</RadzenRow>
+
+<!-- SLIM CONNECTION & QUICK TEST STRIP (KEEPS ACCESS LOG & EXAM RULES RIGHT ABOVE THE FOLD) -->
+<div class="soc-nic-strip rz-mb-4">
+    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <RadzenIcon Icon="lan" style="font-size:18px; color:#2dd4bf;" />
+        <span>Trỏ Proxy LAN (<strong>@_ifaceName</strong>): <code>@_lanIp:@_cfg.ListenPort</code></span>
+        <span class="soc-muted">| Laptop nội bộ: <code>127.0.0.1:@_cfg.ListenPort</code></span>
+    </div>
+    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap">
+        <RadzenTextBox @bind-Value="_testUrl" Placeholder="http://example.org/" style="width:195px;" />
+        <RadzenButton Text="Test qua Proxy" Icon="send" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Primary"
+                      Disabled="@(!_rt.IsRunning)" IsBusy="_testing" Click="RunSelfTestAsync" />
+        <RadzenButton Text="Đưa Log sang IDS →" Icon="troubleshoot" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Info" Variant="Variant.Outlined"
+                      Click="@(() => Nav.NavigateTo($"/LogIds?path={Uri.EscapeDataString(_rt.SquidLogPath)}"))" />
+    </RadzenStack>
+</div>
+
+<RadzenTabs RenderMode="TabRenderMode.Client">
+    <Tabs>
+        <RadzenTabsItem Text="@($"1. Nhật ký Truy cập Squid ({_rt.RecentRequests.Count})")" Icon="list_alt">
+            <RadzenCard class="rz-mt-3">
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Wrap="FlexWrap.Wrap" Gap="0.5rem" class="rz-mb-3">
+                    <div class="soc-muted">Tệp Squid log: <code>@_rt.SquidLogPath</code></div>
+                    <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem">
+                        <RadzenButton Text="Làm mới" Icon="refresh" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Secondary" Click="Reload" />
+                        <RadzenButton Text="Xuất CSV" Icon="download" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Info" Click="ExportCsvAsync" />
+                        <RadzenButton Text="Xóa Nhật ký" Icon="delete" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Danger" Click="ClearLogsAsync" />
+                    </RadzenStack>
+                </RadzenStack>
+                <RadzenDataGrid Data="@_rt.RecentRequests" TItem="ProxyRequestLogItem" AllowSorting="true" AllowFiltering="true"
+                                FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" AllowPaging="true" PageSize="15"
+                                Density="Density.Compact" EmptyText="Chưa có yêu cầu nào đi qua Proxy.">
+                    <Columns>
+                        <RadzenDataGridColumn Property="TimestampVn" Title="Thời gian" Width="135px" />
+                        <RadzenDataGridColumn Property="ClientIp" Title="IP Máy trạm" Width="125px">
+                            <Template Context="r"><code>@r.ClientIp</code></Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="Action" Title="Hành động" Width="100px">
+                            <Template Context="r">
+                                <RadzenBadge BadgeStyle="@(r.Action == "BLOCK" ? BadgeStyle.Danger : r.Action == "ERROR" ? BadgeStyle.Warning : BadgeStyle.Success)" Text="@r.Action" IsPill="true" />
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="Method" Title="Method" Width="95px" />
+                        <RadzenDataGridColumn Property="Host" Title="Đích (Host & Lý do)">
+                            <Template Context="r">
+                                <strong>@r.Host:@r.Port</strong>
+                                @if (!string.IsNullOrEmpty(r.RuleReason))
+                                {
+                                    <div style="font-size:11.5px; color:#fca5a5; white-space:normal;">@r.RuleReason</div>
+                                }
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Title="Squid / HTTP" Width="140px">
+                            <Template Context="r"><code>@r.SquidTag/@r.StatusCode</code></Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="BytesTransferred" Title="Dữ liệu" Width="95px">
+                            <Template Context="r">@FormatBytes(r.BytesTransferred)</Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="ElapsedMs" Title="Xử lý" Width="80px">
+                            <Template Context="r">@r.ElapsedMs ms</Template>
+                        </RadzenDataGridColumn>
+                    </Columns>
+                </RadzenDataGrid>
+            </RadzenCard>
+        </RadzenTabsItem>
+
+        <RadzenTabsItem Text="@($"2. Luật chặn Tên miền ({_cfg.Rules.Count})")" Icon="gavel">
+            <RadzenCard class="rz-mt-3">
+                <RadzenRow Gap="0.75rem" AlignItems="AlignItems.End" class="rz-mb-3">
+                    <RadzenColumn Size="12" SizeMD="3">
+                        <RadzenFormField Text="Tên miền cần chặn" style="width:100%;">
+                            <RadzenTextBox @bind-Value="_newDomain" Placeholder="VD: instagram.com" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                    <RadzenColumn Size="12" SizeMD="3">
+                        <RadzenFormField Text="Nhóm chính sách" style="width:100%;">
+                            <RadzenDropDown @bind-Value="_newCategory" Data="@_categories" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                    <RadzenColumn Size="12" SizeMD="3">
+                        <RadzenFormField Text="Lý do hiển thị" style="width:100%;">
+                            <RadzenTextBox @bind-Value="_newReason" Placeholder="VD: Chặn trong giờ thi" style="width:100%;" />
+                        </RadzenFormField>
+                    </RadzenColumn>
+                    <RadzenColumn Size="12" SizeMD="3">
+                        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem">
+                            <RadzenSwitch @bind-Value="_newIsExam" />
+                            <span style="font-size:12px;">Chỉ khi Phòng thi</span>
+                            <RadzenButton Text="+ Thêm" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Primary" Click="AddRule" />
+                        </RadzenStack>
+                    </RadzenColumn>
+                </RadzenRow>
+
+                <RadzenDataGrid Data="@_cfg.Rules" TItem="ProxyRuleItem" AllowSorting="true" Density="Density.Compact">
+                    <Columns>
+                        <RadzenDataGridColumn Property="DomainPattern" Title="Tên miền" Width="170px">
+                            <Template Context="rule"><code>@rule.DomainPattern</code></Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="Category" Title="Nhóm" Width="150px" />
+                        <RadzenDataGridColumn Property="IsExamRule" Title="Phạm vi" Width="160px">
+                            <Template Context="rule">
+                                <RadzenBadge BadgeStyle="@(rule.IsExamRule ? BadgeStyle.Warning : BadgeStyle.Danger)"
+                                             Text="@(rule.IsExamRule ? "Chế độ Phòng thi" : "Chặn 24/7")" IsPill="true" />
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="Reason" Title="Lý do" />
+                        <RadzenDataGridColumn Title="Bật/Tắt" Width="90px">
+                            <Template Context="rule">
+                                <RadzenSwitch Value="@rule.Enabled" Change="@((bool _) => ToggleRule(rule.Id))" />
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Title="Xóa" Width="80px">
+                            <Template Context="rule">
+                                <RadzenButton Icon="delete" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Click="@(() => DeleteRule(rule.Id))" />
+                            </Template>
+                        </RadzenDataGridColumn>
+                    </Columns>
+                </RadzenDataGrid>
+            </RadzenCard>
+        </RadzenTabsItem>
+
+        <RadzenTabsItem Text="3. Top Tên miền & Máy trạm" Icon="bar_chart">
+            <RadzenRow Gap="1rem" class="rz-mt-3">
+                <RadzenColumn Size="12" SizeMD="6">
+                    <RadzenCard>
+                        <RadzenText TextStyle="TextStyle.Subtitle1" style="margin:0 0 8px; font-weight:700;">Top Tên miền qua Proxy</RadzenText>
+                        <RadzenDataGrid Data="@_rt.TopDomains" TItem="ProxyDomainStat" Density="Density.Compact" EmptyText="Chưa có dữ liệu.">
+                            <Columns>
+                                <RadzenDataGridColumn Property="Domain" Title="Tên miền" />
+                                <RadzenDataGridColumn Property="TotalRequests" Title="Tổng" Width="80px" />
+                                <RadzenDataGridColumn Property="BlockedRequests" Title="Chặn" Width="80px" />
+                                <RadzenDataGridColumn Property="TotalBytes" Title="Lưu lượng" Width="105px">
+                                    <Template Context="d">@FormatBytes(d.TotalBytes)</Template>
+                                </RadzenDataGridColumn>
+                            </Columns>
+                        </RadzenDataGrid>
+                    </RadzenCard>
+                </RadzenColumn>
+                <RadzenColumn Size="12" SizeMD="6">
+                    <RadzenCard>
+                        <RadzenText TextStyle="TextStyle.Subtitle1" style="margin:0 0 8px; font-weight:700;">Top Máy trạm (Client IP)</RadzenText>
+                        <RadzenDataGrid Data="@_rt.TopClients" TItem="ProxyClientStat" Density="Density.Compact" EmptyText="Chưa có dữ liệu.">
+                            <Columns>
+                                <RadzenDataGridColumn Property="ClientIp" Title="IP Máy trạm" />
+                                <RadzenDataGridColumn Property="TotalRequests" Title="Tổng" Width="80px" />
+                                <RadzenDataGridColumn Property="BlockedRequests" Title="Vi phạm" Width="90px" />
+                                <RadzenDataGridColumn Property="TotalBytes" Title="Lưu lượng" Width="105px">
+                                    <Template Context="c">@FormatBytes(c.TotalBytes)</Template>
+                                </RadzenDataGridColumn>
+                            </Columns>
+                        </RadzenDataGrid>
+                    </RadzenCard>
+                </RadzenColumn>
+            </RadzenRow>
+        </RadzenTabsItem>
+
+        <RadzenTabsItem Text="4. Cấu hình Cổng, Header & Kết nối LAN" Icon="settings">
+            <RadzenRow Gap="1rem" class="rz-mt-3">
+                <RadzenColumn Size="12" SizeLG="6">
+                    <RadzenCard style="height:100%;">
+                        <div class="soc-panel-header">
+                            <span class="soc-panel-title">
+                                <RadzenIcon Icon="tune" style="font-size:18px; color:#2dd4bf;" />
+                                <span>Cấu hình Cổng Proxy &amp; Chính sách Header</span>
+                            </span>
+                        </div>
+                        <RadzenRow Gap="0.75rem" class="rz-mb-3">
+                            <RadzenColumn Size="6">
+                                <RadzenFormField Text="Cổng TCP (1024–65535)" style="width:100%;">
+                                    <RadzenNumeric @bind-Value="_cfg.ListenPort" Min="1024" Max="65535" style="width:100%;" />
+                                </RadzenFormField>
+                            </RadzenColumn>
+                            <RadzenColumn Size="6">
+                                <RadzenFormField Text="Chống spam Telegram (giây)" style="width:100%;">
+                                    <RadzenNumeric @bind-Value="_cfg.BlockAlertCooldownSeconds" Min="5" Max="3600" style="width:100%;" />
+                                </RadzenFormField>
+                            </RadzenColumn>
+                        </RadzenRow>
+
+                        <RadzenStack Gap="0.65rem" class="rz-mb-4" style="font-size:13px;">
+                            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.55rem"><RadzenSwitch @bind-Value="_cfg.BindAllInterfaces" /><span>Nhận kết nối toàn LAN (0.0.0.0) để điện thoại/laptop khác trỏ vào</span></RadzenStack>
+                            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.55rem"><RadzenSwitch @bind-Value="_cfg.AutoStart" /><span>Tự động bật Forward Proxy khi mở phần mềm</span></RadzenStack>
+                            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.55rem"><RadzenSwitch @bind-Value="_cfg.EnableViaHeader" /><span>Gắn HTTP Header Via (hỗ trợ kiểm thử rò rỉ Proxy)</span></RadzenStack>
+                            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.55rem"><RadzenSwitch @bind-Value="_cfg.EnableXForwardedFor" /><span>Gắn HTTP Header X-Forwarded-For</span></RadzenStack>
+                            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.55rem"><RadzenSwitch @bind-Value="_cfg.AlertTelegramOnBlock" /><span>Báo Telegram tức thời khi chặn truy cập vi phạm</span></RadzenStack>
+                        </RadzenStack>
+
+                        <RadzenButton Text="Lưu cấu hình Proxy" Icon="save" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Primary" Click="SaveSettings" />
+                    </RadzenCard>
+                </RadzenColumn>
+
+                <RadzenColumn Size="12" SizeLG="6">
+                    <RadzenCard style="height:100%;">
+                        <div class="soc-panel-header">
+                            <span class="soc-panel-title">
+                                <RadzenIcon Icon="devices" style="font-size:18px; color:#a78bfa;" />
+                                <span>Hướng dẫn Trỏ Proxy trên Laptop &amp; Điện thoại</span>
+                            </span>
+                        </div>
+                        <RadzenStack Gap="0.75rem" style="font-size:13px; color:#cbd5e1; line-height:1.65;">
+                            <div class="soc-rule-step">
+                                <RadzenBadge BadgeStyle="BadgeStyle.Info" Text="1" IsPill="true" />
+                                <div>
+                                    <strong>Thông số máy chủ Proxy hiện tại (@_ifaceName):</strong><br />
+                                    IP LAN: <code>@_lanIp</code> • Cổng: <code>@_cfg.ListenPort</code>
+                                </div>
+                            </div>
+                            <div class="soc-rule-step">
+                                <RadzenBadge BadgeStyle="BadgeStyle.Success" Text="2" IsPill="true" />
+                                <div>
+                                    <strong>Trên Windows / Trình duyệt máy trạm:</strong><br />
+                                    Settings → Network &amp; Internet → Proxy → Manual: <code>127.0.0.1</code> cổng <code>@_cfg.ListenPort</code> (ngoại lệ <code>localhost;127.0.0.1</code>).
+                                </div>
+                            </div>
+                            <div class="soc-rule-step">
+                                <RadzenBadge BadgeStyle="BadgeStyle.Warning" Text="3" IsPill="true" />
+                                <div>
+                                    <strong>Trên Điện thoại Android / iOS (chung Wi-Fi):</strong><br />
+                                    Chi tiết Wi-Fi → Định cấu hình Proxy → Thủ công → Máy chủ <code>@_lanIp</code>, Cổng <code>@_cfg.ListenPort</code>.
+                                </div>
+                            </div>
+                        </RadzenStack>
+                    </RadzenCard>
+                </RadzenColumn>
+            </RadzenRow>
+        </RadzenTabsItem>
+    </Tabs>
+</RadzenTabs>
+
+@code {
+    private readonly string[] _categories = { "AI / Phòng thi", "Mạng xã hội", "Giải trí", "An ninh / Độc hại", "Tùy chỉnh" };
+    private ProxyServerSettings _cfg = new();
+    private ProxyRuntimeSnapshot _rt = new();
+    private string _lanIp = "127.0.0.1";
+    private string _ifaceName = "-";
+    private string _testUrl = "http://example.org/";
+    private string _newDomain = string.Empty;
+    private string _newCategory = "AI / Phòng thi";
+    private string _newReason = string.Empty;
+    private bool _newIsExam = true;
+    private bool _testing;
+
+    private int ActiveRuleCount => _cfg.Rules.Count(r => r.Enabled && (!r.IsExamRule || _cfg.ExamModeEnabled));
+    private int ExamRuleCount => _cfg.Rules.Count(r => r.IsExamRule && r.Enabled);
+
+    protected override void OnInitialized() => Reload();
+
+    private void Reload()
+    {
+        _cfg = ProxyService.GetSettings();
+        _rt = ProxyService.GetRuntimeSnapshot();
+        var net = Inspector.GetActiveNetworkProfile();
+        _lanIp = string.IsNullOrWhiteSpace(net.LocalIpAddress) ? "127.0.0.1" : net.LocalIpAddress;
+        _ifaceName = string.IsNullOrWhiteSpace(net.InterfaceName) ? "-" : net.InterfaceName;
+    }
+
+    private void StartProxy()
+    {
+        var (ok, msg) = ProxyService.Start();
+        Reload();
+        NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Error, "Forward Proxy", msg);
+    }
+
+    private void StopProxy()
+    {
+        var (_, msg) = ProxyService.Stop();
+        Reload();
+        NotificationService.Notify(NotificationSeverity.Info, "Forward Proxy", msg);
+    }
+
+    private void ToggleExamMode()
+    {
+        var (on, msg) = ProxyService.ToggleExamMode();
+        Reload();
+        NotificationService.Notify(on ? NotificationSeverity.Warning : NotificationSeverity.Info, "Chế độ Phòng thi", msg);
+    }
+
+    private void SaveSettings()
+    {
+        var (ok, msg) = ProxyService.UpdateSettings(
+            _cfg.ListenPort, _cfg.BindAllInterfaces, _cfg.AutoStart,
+            _cfg.ExamModeEnabled, _cfg.EnableViaHeader, _cfg.EnableXForwardedFor,
+            _cfg.AlertTelegramOnBlock, _cfg.BlockAlertCooldownSeconds);
+        Reload();
+        NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Error, "Cấu hình Proxy", msg);
+    }
+
+    private void AddRule()
+    {
+        var (ok, msg) = ProxyService.AddRule(_newDomain, _newCategory, _newReason, _newIsExam);
+        if (ok) { _newDomain = string.Empty; _newReason = string.Empty; }
+        Reload();
+        NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Warning, "Luật Proxy", msg);
+    }
+
+    private void ToggleRule(string id) { ProxyService.ToggleRule(id); Reload(); }
+    private void DeleteRule(string id) { ProxyService.DeleteRule(id); Reload(); }
+
+    private async Task ClearLogsAsync()
+    {
+        var ok = await DialogService.Confirm("Xóa toàn bộ nhật ký truy cập Squid Proxy và thống kê hiện tại?", "Xác nhận xóa nhật ký Proxy",
+            new ConfirmOptions { OkButtonText = "Xóa hết", CancelButtonText = "Hủy" });
+        if (ok != true) return;
+        ProxyService.ClearStatsAndSquidLog();
+        Reload();
+        NotificationService.Notify(NotificationSeverity.Info, "Đã xóa nhật ký Proxy", "");
+    }
+
+    private async Task RunSelfTestAsync()
+    {
+        _testing = true;
+        try
+        {
+            var target = string.IsNullOrWhiteSpace(_testUrl) ? "http://example.org/" : _testUrl.Trim();
+            if (!target.StartsWith("http://", StringComparison.OrdinalIgnoreCase) && !target.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                target = "http://" + target;
+            }
+
+            using var handler = new HttpClientHandler
+            {
+                Proxy = new WebProxy($"http://127.0.0.1:{_cfg.ListenPort}"),
+                UseProxy = true,
+                AllowAutoRedirect = false
+            };
+            using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(10) };
+            using var resp = await client.GetAsync(target);
+            var code = (int)resp.StatusCode;
+            NotificationService.Notify(
+                code == 403 ? NotificationSeverity.Warning : NotificationSeverity.Success,
+                code == 403 ? "Proxy đã CHẶN (403)" : $"Proxy cho qua (HTTP {code})",
+                $"Đích: {target} đã ghi vào Squid Log.");
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(NotificationSeverity.Warning, "Kết quả qua Proxy", ex.Message);
+        }
+        finally
+        {
+            _testing = false;
+            Reload();
+        }
+    }
+
+    private async Task ExportCsvAsync()
+    {
+        var bytes = ProxyService.BuildCsvBytes();
+        var name = $"schoolnet-proxy-log-{VietnamTimeHelper.Format(DateTime.UtcNow, "yyyyMMdd-HHmmss")}.csv";
+        await Js.InvokeVoidAsync("schoolNetHelpers.downloadBytes", name, "text/csv;charset=utf-8", Convert.ToBase64String(bytes));
+    }
+
+    private static string FormatBytes(long b) => b >= 1024L * 1024L ? $"{b / (1024.0 * 1024.0):0.00} MB" : b >= 1024L ? $"{b / 1024.0:0.0} KB" : $"{b} B";
+}
