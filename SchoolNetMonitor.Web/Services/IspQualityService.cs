@@ -280,35 +280,34 @@ public class IspQualityService
 
     public byte[] BuildCsvBytes(List<IspQualityRecord> records)
     {
-        var sb = new StringBuilder();
-        sb.AppendLine("MeasuredAt_VN,HourVN,Trigger,TargetHost,AvgLatencyMs,MinLatencyMs,MaxLatencyMs,JitterMs,PacketLossPct,GoogleDnsMs,CloudflareDnsMs,IspLocalDnsServer,IspLocalDnsMs,DownloadMbps,QualityGrade,Notes");
-        foreach (var r in records)
+        var headers = new[]
         {
-            sb.AppendLine(string.Join(",",
-                CsvCell(r.MeasuredAtVn),
-                CsvCell(r.HourOfDayVn.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(r.TriggerSource),
-                CsvCell(r.TargetHost),
-                CsvCell(r.AvgLatencyMs.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(r.MinLatencyMs.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(r.MaxLatencyMs.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(r.JitterMs.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(r.PacketLossPct.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(r.GoogleDnsMs?.ToString(CultureInfo.InvariantCulture) ?? "-"),
-                CsvCell(r.CloudflareDnsMs?.ToString(CultureInfo.InvariantCulture) ?? "-"),
-                CsvCell(r.IspLocalDnsServer),
-                CsvCell(r.IspLocalDnsMs?.ToString(CultureInfo.InvariantCulture) ?? "-"),
-                CsvCell(r.DownloadMbps?.ToString(CultureInfo.InvariantCulture) ?? "-"),
-                CsvCell(r.QualityGrade),
-                CsvCell(r.Notes)));
-        }
+            "Thời gian (VN)", "Giờ", "Nguồn đo", "Đích kiểm tra", "Ping TB (ms)", "Ping Min (ms)", "Ping Max (ms)",
+            "Jitter (ms)", "Mất gói (%)", "Google DNS (ms)", "Cloudflare DNS (ms)", "DNS Nhà mạng", "DNS Nội bộ (ms)",
+            "Tải xuống (Mbps)", "Xếp hạng", "Ghi chú"
+        };
 
-        var preamble = Encoding.UTF8.GetPreamble();
-        var body = Encoding.UTF8.GetBytes(sb.ToString());
-        var result = new byte[preamble.Length + body.Length];
-        Buffer.BlockCopy(preamble, 0, result, 0, preamble.Length);
-        Buffer.BlockCopy(body, 0, result, preamble.Length, body.Length);
-        return result;
+        var rows = records.Select(r => (IReadOnlyList<string?>)new[]
+        {
+            r.MeasuredAtVn,
+            r.HourOfDayVn.ToString(CultureInfo.InvariantCulture),
+            r.TriggerSource,
+            r.TargetHost,
+            r.AvgLatencyMs.ToString(CultureInfo.InvariantCulture),
+            r.MinLatencyMs.ToString(CultureInfo.InvariantCulture),
+            r.MaxLatencyMs.ToString(CultureInfo.InvariantCulture),
+            r.JitterMs.ToString(CultureInfo.InvariantCulture),
+            r.PacketLossPct.ToString(CultureInfo.InvariantCulture),
+            r.GoogleDnsMs?.ToString(CultureInfo.InvariantCulture) ?? "-",
+            r.CloudflareDnsMs?.ToString(CultureInfo.InvariantCulture) ?? "-",
+            r.IspLocalDnsServer,
+            r.IspLocalDnsMs?.ToString(CultureInfo.InvariantCulture) ?? "-",
+            r.DownloadMbps?.ToString(CultureInfo.InvariantCulture) ?? "-",
+            r.QualityGrade,
+            r.Notes
+        }).ToList();
+
+        return ExcelExportHelper.BuildXlsxBytes("ISP_Quality", headers, rows);
     }
 
     private static async Task<(double AvgMs, double MinMs, double MaxMs, double JitterMs, double PacketLossPct, string ErrorNote)> MeasurePingSeriesAsync(

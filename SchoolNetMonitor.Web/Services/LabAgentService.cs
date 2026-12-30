@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -62,7 +63,13 @@ public class LabAgentService
             if (!File.Exists(_settingsPath))
             {
                 _cachedSettings = new LabAgentSettings();
-                return CloneSettings(_cachedSettings);
+                if (string.IsNullOrWhiteSpace(_cachedSettings.SharedApiKey))
+            {
+                _cachedSettings.SharedApiKey = GenerateRandomApiKey();
+                File.WriteAllText(_settingsPath, JsonSerializer.Serialize(_cachedSettings, JsonOptions), Encoding.UTF8);
+            }
+
+            return CloneSettings(_cachedSettings);
             }
 
             try
@@ -75,14 +82,23 @@ public class LabAgentService
                 _cachedSettings = new LabAgentSettings();
             }
 
+            if (string.IsNullOrWhiteSpace(_cachedSettings.SharedApiKey))
+            {
+                _cachedSettings.SharedApiKey = GenerateRandomApiKey();
+                File.WriteAllText(_settingsPath, JsonSerializer.Serialize(_cachedSettings, JsonOptions), Encoding.UTF8);
+            }
+
             return CloneSettings(_cachedSettings);
         }
     }
 
+    public static string GenerateRandomApiKey()
+        => $"snm-{Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant()}";
+
     public void SaveSettings(LabAgentSettings settings)
     {
         settings.SharedApiKey = string.IsNullOrWhiteSpace(settings.SharedApiKey)
-            ? "snm-campus-lab-2026"
+            ? GenerateRandomApiKey()
             : settings.SharedApiKey.Trim();
         settings.HeartbeatTimeoutSeconds = Math.Clamp(settings.HeartbeatTimeoutSeconds, 15, 600);
         settings.ExpectedProxyPort = string.IsNullOrWhiteSpace(settings.ExpectedProxyPort) ? "8888" : settings.ExpectedProxyPort.Trim();
@@ -104,9 +120,20 @@ public class LabAgentService
 
     public bool ValidateApiKey(string? providedKey)
     {
+        if (string.IsNullOrWhiteSpace(providedKey))
+        {
+            return false;
+        }
+
         var expected = GetSettings().SharedApiKey;
-        return !string.IsNullOrWhiteSpace(providedKey)
-               && string.Equals(providedKey.Trim(), expected, StringComparison.Ordinal);
+        if (string.IsNullOrWhiteSpace(expected))
+        {
+            return false;
+        }
+
+        var a = Encoding.UTF8.GetBytes(providedKey.Trim());
+        var b = Encoding.UTF8.GetBytes(expected);
+        return CryptographicOperations.FixedTimeEquals(a, b);
     }
 
     public (List<LabWorkstationState> Workstations, List<LabAgentEventItem> Events) GetSnapshot()

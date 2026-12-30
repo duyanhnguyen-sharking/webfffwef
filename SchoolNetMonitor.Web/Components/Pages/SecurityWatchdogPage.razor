@@ -1,5 +1,6 @@
 @page "/SecurityWatchdog"
 @page "/SecurityWatchdog/Index"
+@inject SocRoleGuard RoleGuard
 @inject SecurityWatchdogService WatchdogService
 @inject NotificationService NotificationService
 @inject DialogService DialogService
@@ -457,8 +458,9 @@
         _state = WatchdogService.GetState();
     }
 
-    private void SaveSettings()
+    private async Task SaveSettings()
     {
+        if (!await RoleGuard.EnsureAdminAsync("lưu cấu hình Watchdog")) return;
         WatchdogService.UpdateGeneralSettings(
             _cfg.Enabled,
             _cfg.CheckIntervalMinutes,
@@ -477,6 +479,7 @@
 
     private async Task AddPortTargetAsync()
     {
+        if (!await RoleGuard.EnsureAdminAsync("thêm mục tiêu cổng LAN")) return;
         _busyPort = true;
         try
         {
@@ -496,25 +499,28 @@
 
     private async Task CapturePortBaselineAsync(string id)
     {
+        if (!await RoleGuard.EnsureAdminAsync("chốt Baseline cổng LAN")) return;
         var (ok, msg) = await WatchdogService.CapturePortBaselineAsync(id);
         Reload();
         NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Error, "Chốt Baseline", msg);
     }
 
-    private void DeletePort(string id) { WatchdogService.RemovePortTarget(id); Reload(); }
+    private async Task DeletePort(string id) { if (!await RoleGuard.EnsureAdminAsync("xóa mục tiêu cổng LAN")) return; WatchdogService.RemovePortTarget(id); Reload(); }
 
-    private void AddSslTarget()
+    private async Task AddSslTarget()
     {
+        if (!await RoleGuard.EnsureAdminAsync("thêm mục tiêu theo dõi SSL")) return;
         var (ok, msg) = WatchdogService.AddSslTarget(_newSslName, _newSslUrl);
         if (ok) { _newSslName = string.Empty; _newSslUrl = string.Empty; }
         Reload();
         NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Warning, "Theo dõi SSL", msg);
     }
 
-    private void DeleteSsl(string id) { WatchdogService.RemoveSslTarget(id); Reload(); }
+    private async Task DeleteSsl(string id) { if (!await RoleGuard.EnsureAdminAsync("xóa mục tiêu SSL")) return; WatchdogService.RemoveSslTarget(id); Reload(); }
 
     private async Task PinGatewayMacAsync()
     {
+        if (!await RoleGuard.EnsureAdminAsync("khóa MAC Gateway")) return;
         _busyGw = true;
         try
         {
@@ -540,6 +546,7 @@
 
     private async Task CaptureLanBaselineAsync()
     {
+        if (!await RoleGuard.EnsureAdminAsync("chốt Kho MAC Tin cậy")) return;
         _busyLan = true;
         try
         {
@@ -550,42 +557,47 @@
         finally { _busyLan = false; }
     }
 
-    private void ApproveLanDevice(WatchdogLanFindingItem lf)
+    private Task ApproveLanDevice(WatchdogLanFindingItem lf)
         => ApproveRawDevice(lf.IpAddress, lf.MacAddress, lf.Hostname);
 
-    private void ApproveRawDevice(string ip, string mac, string hostname)
+    private async Task ApproveRawDevice(string ip, string mac, string hostname)
     {
+        if (!await RoleGuard.EnsureAdminAsync("duyệt thiết bị vào Kho MAC Tin cậy")) return;
         var (ok, msg) = WatchdogService.ApproveLanDeviceToBaseline(ip, mac, hostname);
         Reload();
         NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Warning, "Kho MAC Tin cậy", msg);
     }
 
-    private void AddManualTrustedMac()
+    private async Task AddManualTrustedMac()
     {
+        if (!await RoleGuard.EnsureAdminAsync("thêm MAC tin cậy")) return;
         var (ok, msg) = WatchdogService.ApproveLanDeviceToBaseline(_manualIp, _manualMac, _manualHost);
         if (ok) { _manualIp = string.Empty; _manualMac = string.Empty; _manualHost = string.Empty; }
         Reload();
         NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Warning, "Kho MAC Tin cậy", msg);
     }
 
-    private void BanDevice(string mac, string ip, string reason)
+    private async Task BanDevice(string mac, string ip, string reason)
     {
+        if (!await RoleGuard.EnsureAdminAsync("cấm địa chỉ MAC")) return;
         var (ok, msg) = WatchdogService.BanMacDevice(mac, ip, reason);
         Reload();
         NotificationService.Notify(ok ? NotificationSeverity.Warning : NotificationSeverity.Error, "Danh sách Cấm MAC", msg);
     }
 
-    private void UnbanMac(string mac)
+    private async Task UnbanMac(string mac)
     {
+        if (!await RoleGuard.EnsureAdminAsync("gỡ cấm địa chỉ MAC")) return;
         WatchdogService.UnbanMacDevice(mac);
         Reload();
         NotificationService.Notify(NotificationSeverity.Info, "Gỡ cấm MAC", $"Đã gỡ {mac} khỏi Danh sách Cấm.");
     }
 
-    private void DeleteLanDevice(string ipOrMac) { WatchdogService.RemoveLanBaselineDevice(ipOrMac); Reload(); }
+    private async Task DeleteLanDevice(string ipOrMac) { if (!await RoleGuard.EnsureAdminAsync("xóa thiết bị khỏi Kho MAC")) return; WatchdogService.RemoveLanBaselineDevice(ipOrMac); Reload(); }
 
     private async Task ClearEventsAsync()
     {
+        if (!await RoleGuard.EnsureAdminAsync("xóa nhật ký Watchdog")) return;
         var ok = await DialogService.Confirm("Xóa toàn bộ nhật ký sự kiện Watchdog?", "Xác nhận xóa nhật ký",
             new ConfirmOptions { OkButtonText = "Xóa hết", CancelButtonText = "Hủy" });
         if (ok != true) return;

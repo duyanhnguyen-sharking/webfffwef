@@ -1,5 +1,6 @@
 @page "/IspQuality"
 @page "/IspQuality/Index"
+@inject SocRoleGuard RoleGuard
 @inject IServiceScopeFactory ScopeFactory
 @inject IspQualityService IspService
 @inject NotificationService NotificationService
@@ -29,7 +30,7 @@
         </RadzenSelectBar>
         <RadzenButton Text="Đo Internet ngay" Icon="speed" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
                       IsBusy="_measuring" Click="MeasureNowAsync" />
-        <RadzenButton Text="Xuất CSV" Icon="download" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
+        <RadzenButton Text="Xuất Excel" Icon="download" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
                       Click="ExportCsvAsync" />
     </RadzenStack>
 </RadzenStack>
@@ -414,8 +415,9 @@
         }
     }
 
-    private void SaveSettings()
+    private async Task SaveSettings()
     {
+        if (!await RoleGuard.EnsureAdminAsync("lưu cấu hình đo ISP")) return;
         IspService.SaveSettings(_settings);
         NotificationService.Notify(NotificationSeverity.Success, "Đã lưu cấu hình", "Cấu hình đo chất lượng đường Internet định kỳ đã được cập nhật.");
     }
@@ -431,12 +433,13 @@
             .ToListAsync();
 
         var bytes = IspService.BuildCsvBytes(records);
-        var fileName = $"schoolnet-isp-quality-{_selectedDays}d-{DateTime.UtcNow:yyyyMMdd-HHmmss}.csv";
-        await Js.InvokeVoidAsync("schoolNetHelpers.downloadBytes", fileName, "text/csv;charset=utf-8", Convert.ToBase64String(bytes));
+        var fileName = $"schoolnet-isp-quality-{_selectedDays}d-{DateTime.UtcNow:yyyyMMdd-HHmmss}.xlsx";
+        await Js.InvokeVoidAsync("schoolNetHelpers.downloadBytes", fileName, ExcelExportHelper.XlsxContentType, Convert.ToBase64String(bytes));
     }
 
     private async Task ClearHistoryAsync()
     {
+        if (!await RoleGuard.EnsureAdminAsync("xóa lịch sử đo Internet")) return;
         var ok = await DialogService.Confirm("Xóa toàn bộ lịch sử đo chất lượng Internet trong SQLite?", "Xóa lịch sử ISP",
             new ConfirmOptions { OkButtonText = "Xóa hết", CancelButtonText = "Hủy" });
         if (ok != true) return;

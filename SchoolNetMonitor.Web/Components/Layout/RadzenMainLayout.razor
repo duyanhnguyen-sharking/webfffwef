@@ -15,9 +15,7 @@
             <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.65rem">
                 <RadzenSidebarToggle Click="@(() => _sidebarExpanded = !_sidebarExpanded)" />
                 <a href="/" style="display:inline-flex; align-items:center; gap:0.6rem; text-decoration:none;">
-                    <span class="soc-brand-icon">
-                        <RadzenIcon Icon="shield" style="font-size:19px;" />
-                    </span>
+                    <img src="favicon.svg" alt="SN Logo" width="32" height="32" style="display:block; border-radius:8px; flex-shrink:0;" />
                     <span style="font-weight:800; font-size:16px; color:var(--soc-text-strong); letter-spacing:-0.01em;">
                         SchoolNetMonitor
                     </span>
@@ -68,7 +66,10 @@
 
                 <RadzenPanelMenuItem Text="Proxy & An ninh Mạng" Icon="security" Expanded="true">
                     <RadzenPanelMenuItem Text="Kiểm tra Proxy & Cổng LAN" Icon="policy" Path="/SecurityAudit" />
-                    <RadzenPanelMenuItem Text="Forward Proxy & Phòng thi" Icon="shield" Path="/ProxyServer" />
+                    @if (_isAdmin)
+                    {
+                        <RadzenPanelMenuItem Text="Forward Proxy & Phòng thi" Icon="shield" Path="/ProxyServer" />
+                    }
                     <RadzenPanelMenuItem Text="Máy trạm Phòng thi (Agent)" Icon="desktop_windows" Path="/LabAgents" />
                     <RadzenPanelMenuItem Text="Giám sát An ninh Định kỳ" Icon="verified_user" Path="/SecurityWatchdog" />
                     <RadzenPanelMenuItem Text="Giám sát USB & Phần cứng" Icon="usb" Path="/UsbGuard" />
@@ -90,8 +91,11 @@
 
                 <RadzenPanelMenuItem Text="Vận hành & Cấu hình" Icon="tune" Expanded="true">
                     <RadzenPanelMenuItem Text="Sự cố & Cảnh báo" Icon="notifications_active" Path="/Incidents" />
-                    <RadzenPanelMenuItem Text="Cửa sổ Bảo trì" Icon="schedule" Path="/Maintenance" />
-                    <RadzenPanelMenuItem Text="Cài đặt Ngưỡng & Telegram" Icon="settings" Path="/Settings" />
+                    @if (_isAdmin)
+                    {
+                        <RadzenPanelMenuItem Text="Cửa sổ Bảo trì" Icon="schedule" Path="/Maintenance" />
+                        <RadzenPanelMenuItem Text="Cài đặt Ngưỡng & Telegram" Icon="settings" Path="/Settings" />
+                    }
                 </RadzenPanelMenuItem>
             </RadzenPanelMenu>
         </div>
@@ -116,7 +120,11 @@
 </RadzenLayout>
 
 @code {
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthStateTask { get; set; }
+
     private bool _sidebarExpanded = true;
+    private bool _isAdmin = true;
     private bool _quickScanning;
     private int _openAlerts;
     private int _riskScore;
@@ -135,6 +143,15 @@
         _activeGroup = DetectGroupFromUri(Nav.Uri);
         Nav.LocationChanged += OnLocationChanged;
         StateService.OnSnapshotUpdated += OnSnapshotUpdated;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (AuthStateTask != null)
+        {
+            var state = await AuthStateTask;
+            _isAdmin = state.User.Identity?.IsAuthenticated == true && state.User.IsInRole("Admin");
+        }
     }
 
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)

@@ -1,6 +1,7 @@
 @page "/Syslog"
 @page "/Syslog/Index"
 @implements IDisposable
+@inject SocRoleGuard RoleGuard
 @inject IServiceScopeFactory ScopeFactory
 @inject SyslogCollectorService SyslogService
 @inject RealNetworkInspectorService Inspector
@@ -160,7 +161,7 @@
             </RadzenStack>
         </RadzenStack>
         <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem">
-            <RadzenButton Text="Xuất CSV" Icon="download" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Info" Click="ExportCsvAsync" />
+            <RadzenButton Text="Xuất Excel" Icon="download" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Info" Click="ExportCsvAsync" />
             <RadzenButton Text="Xóa lịch sử" Icon="delete" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Danger" Click="ClearAllAsync" />
         </RadzenStack>
     </RadzenStack>
@@ -248,18 +249,20 @@
         _uniqueSources = stats.Select(x => x.SourceIp).Distinct().Count();
     }
 
-    private void StartCollector() { var (ok, msg) = SyslogService.Start(); _rt = SyslogService.GetRuntimeStatus(); NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Error, "Syslog", msg); }
-    private void StopCollector() { var (_, msg) = SyslogService.Stop(); _rt = SyslogService.GetRuntimeStatus(); NotificationService.Notify(NotificationSeverity.Info, "Syslog", msg); }
-    private void SaveSettings() { var (ok, msg) = SyslogService.UpdateSettings(_cfg.ListenPort, _cfg.AutoStart, _cfg.AlertTelegramOnHighSeverity, _cfg.AlertMinSeverityCode, _cfg.AlertCooldownSeconds, _cfg.MaxEventsPerIpPerMinute, _cfg.EnableIpWhitelist, _cfg.AllowedSourceIpsCsv); _rt = SyslogService.GetRuntimeStatus(); NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Error, "Syslog", msg); }
+    private async Task StartCollector() { if (!await RoleGuard.EnsureAdminAsync("bật trạm Syslog")) return; var (ok, msg) = SyslogService.Start(); _rt = SyslogService.GetRuntimeStatus(); NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Error, "Syslog", msg); }
+    private async Task StopCollector() { if (!await RoleGuard.EnsureAdminAsync("dừng trạm Syslog")) return; var (_, msg) = SyslogService.Stop(); _rt = SyslogService.GetRuntimeStatus(); NotificationService.Notify(NotificationSeverity.Info, "Syslog", msg); }
+    private async Task SaveSettings() { if (!await RoleGuard.EnsureAdminAsync("thay đổi cấu hình Syslog")) return; var (ok, msg) = SyslogService.UpdateSettings(_cfg.ListenPort, _cfg.AutoStart, _cfg.AlertTelegramOnHighSeverity, _cfg.AlertMinSeverityCode, _cfg.AlertCooldownSeconds, _cfg.MaxEventsPerIpPerMinute, _cfg.EnableIpWhitelist, _cfg.AllowedSourceIpsCsv); _rt = SyslogService.GetRuntimeStatus(); NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Error, "Syslog", msg); }
 
     private async Task SendTestAsync(string preset)
     {
+        if (!await RoleGuard.EnsureAdminAsync("gửi gói UDP kiểm thử vào hệ thống")) return;
         var (ok, msg) = await SyslogService.SendRealUdpSelfTestAsync(preset);
         NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Error, "UDP Syslog Test", msg);
     }
 
     private async Task ClearAllAsync()
     {
+        if (!await RoleGuard.EnsureAdminAsync("xóa lịch sử Syslog")) return;
         var ok = await DialogService.Confirm("Xóa toàn bộ lịch sử sự kiện Syslog trong cơ sở dữ liệu SQLite?", "Xác nhận xóa Syslog",
             new ConfirmOptions { OkButtonText = "Xóa hết", CancelButtonText = "Hủy" });
         if (ok != true) return;
@@ -274,8 +277,8 @@
     private async Task ExportCsvAsync()
     {
         var bytes = SyslogService.BuildCsvBytes(_events);
-        var name = $"schoolnet-syslog-{VietnamTimeHelper.Format(DateTime.UtcNow, "yyyyMMdd-HHmmss")}.csv";
-        await Js.InvokeVoidAsync("schoolNetHelpers.downloadBytes", name, "text/csv;charset=utf-8", Convert.ToBase64String(bytes));
+        var name = $"schoolnet-syslog-{VietnamTimeHelper.Format(DateTime.UtcNow, "yyyyMMdd-HHmmss")}.xlsx";
+        await Js.InvokeVoidAsync("schoolNetHelpers.downloadBytes", name, ExcelExportHelper.XlsxContentType, Convert.ToBase64String(bytes));
     }
 
     private static BadgeStyle SevBadge(int c) => c <= 3 ? BadgeStyle.Danger : c == 4 ? BadgeStyle.Warning : c <= 6 ? BadgeStyle.Success : BadgeStyle.Light;

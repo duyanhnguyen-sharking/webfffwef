@@ -1,8 +1,10 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SchoolNetMonitor.Web.Services;
 
 namespace SchoolNetMonitor.Web.Controllers;
 
+[Authorize(Roles = "Admin")]
 public class ProxyServerController : Controller
 {
     private readonly SchoolNetProxyService _proxyService;

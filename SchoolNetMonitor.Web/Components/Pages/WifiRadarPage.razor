@@ -1,6 +1,7 @@
 @page "/WifiRadar"
 @page "/WifiRadar/Index"
 @implements IDisposable
+@inject SocRoleGuard RoleGuard
 @inject WifiRadarService WifiService
 @inject NotificationService NotificationService
 @inject DialogService DialogService
@@ -524,6 +525,7 @@
 
     private async Task CaptureBaselineAsync()
     {
+        if (!await RoleGuard.EnsureAdminAsync("chốt Kho Trạm Wi-Fi Chuẩn")) return;
         _capturing = true;
         try
         {
@@ -537,8 +539,9 @@
         }
     }
 
-    private void ToggleExamMode()
+    private async Task ToggleExamMode()
     {
+        if (!await RoleGuard.EnsureAdminAsync("bật/tắt chế độ bắt Hotspot phòng thi")) return;
         var next = !_cfg.StrictExamHotspotMode;
         WifiService.SetStrictExamHotspotMode(next);
         Reload();
@@ -548,8 +551,9 @@
             next ? "Đã BẬT chế độ nghiêm ngặt: Tự bắt Hotspot 4G (kể cả đổi tên) & sóng ẩn gần phòng thi!" : "Đã chuyển về chế độ tiêu chuẩn.");
     }
 
-    private void SaveSettings()
+    private async Task SaveSettings()
     {
+        if (!await RoleGuard.EnsureAdminAsync("lưu cấu hình Radar Wi-Fi")) return;
         WifiService.UpdateGeneralSettings(
             _cfg.Enabled,
             _cfg.PollIntervalSeconds,
@@ -564,40 +568,44 @@
         NotificationService.Notify(NotificationSeverity.Success, "Radar Wi-Fi", "Đã lưu cấu hình Radar Wi-Fi & Chống Hotspot.");
     }
 
-    private void ApproveAp(WifiAccessPointItem ap)
+    private async Task ApproveAp(WifiAccessPointItem ap)
     {
+        if (!await RoleGuard.EnsureAdminAsync("duyệt trạm Wi-Fi vào Kho Chuẩn")) return;
         var (ok, msg) = WifiService.ApproveAccessPoint(ap);
         Reload();
         NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Warning, "Kho Trạm Wi-Fi", msg);
     }
 
-    private void TrustFromFinding(WifiFindingItem f)
+    private Task TrustFromFinding(WifiFindingItem f)
     {
         var ap = _res.AccessPoints.FirstOrDefault(a => string.Equals(a.Bssid, f.Bssid, StringComparison.OrdinalIgnoreCase))
                  ?? new WifiAccessPointItem { Ssid = f.Ssid, Bssid = f.Bssid, Authentication = f.Authentication, Vendor = f.Vendor };
-        ApproveAp(ap);
+        return ApproveAp(ap);
     }
 
-    private void ProtectSsid(string ssid)
+    private async Task ProtectSsid(string ssid)
     {
+        if (!await RoleGuard.EnsureAdminAsync("bảo vệ tên Wi-Fi (SSID)")) return;
         var (ok, msg) = WifiService.AddProtectedSsid(ssid);
         Reload();
         NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Warning, "Bảo vệ Evil Twin", msg);
     }
 
-    private void AddManualProtectedSsid()
+    private async Task AddManualProtectedSsid()
     {
+        if (!await RoleGuard.EnsureAdminAsync("thêm SSID bảo vệ")) return;
         var (ok, msg) = WifiService.AddProtectedSsid(_newProtectedSsid);
         if (ok) _newProtectedSsid = string.Empty;
         Reload();
         NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Warning, "Bảo vệ Evil Twin", msg);
     }
 
-    private void RemoveProtected(string ssid) { WifiService.RemoveProtectedSsid(ssid); Reload(); }
-    private void RemoveTrusted(string bssid) { WifiService.RemoveTrustedAp(bssid); Reload(); }
+    private async Task RemoveProtected(string ssid) { if (!await RoleGuard.EnsureAdminAsync("xóa SSID bảo vệ")) return; WifiService.RemoveProtectedSsid(ssid); Reload(); }
+    private async Task RemoveTrusted(string bssid) { if (!await RoleGuard.EnsureAdminAsync("xóa trạm khỏi Kho Chuẩn")) return; WifiService.RemoveTrustedAp(bssid); Reload(); }
 
     private async Task ClearHistoryAsync()
     {
+        if (!await RoleGuard.EnsureAdminAsync("xóa nhật ký Radar Wi-Fi")) return;
         var ok = await DialogService.Confirm("Xóa toàn bộ nhật ký phát hiện Wi-Fi Giả mạo & Hotspot?", "Xác nhận xóa nhật ký",
             new ConfirmOptions { OkButtonText = "Xóa hết", CancelButtonText = "Hủy" });
         if (ok != true) return;

@@ -25,9 +25,9 @@
             </Items>
         </RadzenSelectBar>
         <RadzenButton Text="Làm mới" Icon="refresh" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small" Click="@(() => LoadSlaAsync())" />
-        <a href="/Sla/DownloadCsv?days=@_days" class="rz-button rz-button-sm rz-variant-outlined rz-info rz-shade-default" style="text-decoration:none; display:inline-flex; align-items:center; gap:5px; padding:6px 12px; height:32px;">
+        <a href="/Sla/DownloadCsv?days=@_days" data-enhance-nav="false" class="rz-button rz-button-sm rz-variant-outlined rz-info rz-shade-default" style="text-decoration:none; display:inline-flex; align-items:center; gap:5px; padding:6px 12px; height:32px;">
             <RadzenIcon Icon="download" style="font-size:15px;" />
-            <span>Xuất CSV SLA</span>
+            <span>Xuất Excel SLA</span>
         </a>
     </RadzenStack>
 </RadzenStack>

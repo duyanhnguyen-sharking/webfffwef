@@ -245,50 +245,59 @@ public class AiBenchmarkService
 
     public byte[] BuildLiveReportCsvBytes(LiveInfraEvaluationReport report)
     {
-        var sb = new StringBuilder();
-        sb.AppendLine("CheckedAt_VN,NodeName,LatencyMs,StaticThresholdAlert,MlSpikeAlert,MlPValue,MlScore,DetectionMethod,RawOfflineCount,SuppressedNoiseCount");
-        foreach (var row in report.RecentLogs)
+        var headers = new[]
         {
-            sb.AppendLine(string.Join(",",
-                CsvCell(row.CheckedAtVn),
-                CsvCell(row.NodeName),
-                CsvCell(row.LatencyMs.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(row.StaticThresholdAlert ? "1" : "0"),
-                CsvCell(row.MlSpikeAlert ? "1" : "0"),
-                CsvCell(row.MlPValue.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(row.MlScore.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(row.DetectionMethod),
-                CsvCell(row.RawOfflineCount.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(row.SuppressedNoiseCount.ToString(CultureInfo.InvariantCulture))));
-        }
-        return EncodeUtf8Bom(sb.ToString());
+            "Thời gian (VN)", "Thiết bị", "Độ trễ (ms)", "Cảnh báo Ngưỡng tĩnh", "Cảnh báo ML Spike",
+            "ML P-Value", "ML Score", "Phương pháp phát hiện", "Số lần rớt thô", "Nhiễu đã khử"
+        };
+
+        var rows = report.RecentLogs.Select(row => (IReadOnlyList<string?>)new[]
+        {
+            row.CheckedAtVn,
+            row.NodeName,
+            row.LatencyMs.ToString(CultureInfo.InvariantCulture),
+            row.StaticThresholdAlert ? "1" : "0",
+            row.MlSpikeAlert ? "1" : "0",
+            row.MlPValue.ToString(CultureInfo.InvariantCulture),
+            row.MlScore.ToString(CultureInfo.InvariantCulture),
+            row.DetectionMethod,
+            row.RawOfflineCount.ToString(CultureInfo.InvariantCulture),
+            row.SuppressedNoiseCount.ToString(CultureInfo.InvariantCulture)
+        }).ToList();
+
+        return ExcelExportHelper.BuildXlsxBytes("AI_Infra_Eval", headers, rows);
     }
 
     public byte[] BuildDatasetReportCsvBytes(DatasetBenchmarkReport report)
     {
-        var sb = new StringBuilder();
-        sb.AppendLine("Dataset,Algorithm,AccuracyPct,PrecisionPct,RecallPct,F1ScorePct,FalsePositiveRatePct,AucPct,TP,FP,TN,FN,TrainMs,InferenceMs,MicrosecondsPerSample,IsBest");
-        foreach (var m in report.ModelResults)
+        var headers = new[]
         {
-            sb.AppendLine(string.Join(",",
-                CsvCell(report.SourceLabel),
-                CsvCell(m.AlgorithmName),
-                CsvCell(m.AccuracyPct.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(m.PrecisionPct.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(m.RecallPct.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(m.F1ScorePct.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(m.FalsePositiveRatePct.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(m.SupportsCalibratedAuc ? m.AucPct.ToString(CultureInfo.InvariantCulture) : "N/A"),
-                CsvCell(m.TruePositives.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(m.FalsePositives.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(m.TrueNegatives.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(m.FalseNegatives.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(m.TrainDurationMs.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(m.InferenceDurationMs.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(m.MicrosecondsPerSample.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(m.IsBestModel ? "TRUE" : "FALSE")));
-        }
-        return EncodeUtf8Bom(sb.ToString());
+            "Bộ dữ liệu", "Thuật toán ML.NET", "Accuracy (%)", "Precision (%)", "Recall (%)",
+            "F1-Score (%)", "FPR (%)", "AUC (%)", "TP", "FP", "TN", "FN",
+            "Train (ms)", "Inference (ms)", "µs / mẫu", "Mô hình tốt nhất"
+        };
+
+        var rows = report.ModelResults.Select(m => (IReadOnlyList<string?>)new[]
+        {
+            report.SourceLabel,
+            m.AlgorithmName,
+            m.AccuracyPct.ToString(CultureInfo.InvariantCulture),
+            m.PrecisionPct.ToString(CultureInfo.InvariantCulture),
+            m.RecallPct.ToString(CultureInfo.InvariantCulture),
+            m.F1ScorePct.ToString(CultureInfo.InvariantCulture),
+            m.FalsePositiveRatePct.ToString(CultureInfo.InvariantCulture),
+            m.SupportsCalibratedAuc ? m.AucPct.ToString(CultureInfo.InvariantCulture) : "N/A",
+            m.TruePositives.ToString(CultureInfo.InvariantCulture),
+            m.FalsePositives.ToString(CultureInfo.InvariantCulture),
+            m.TrueNegatives.ToString(CultureInfo.InvariantCulture),
+            m.FalseNegatives.ToString(CultureInfo.InvariantCulture),
+            m.TrainDurationMs.ToString(CultureInfo.InvariantCulture),
+            m.InferenceDurationMs.ToString(CultureInfo.InvariantCulture),
+            m.MicrosecondsPerSample.ToString(CultureInfo.InvariantCulture),
+            m.IsBestModel ? "TRUE" : "FALSE"
+        }).ToList();
+
+        return ExcelExportHelper.BuildXlsxBytes("ML_Benchmark", headers, rows);
     }
 
     private async Task<DatasetBenchmarkReport> RunCsvBenchmarkStreamAsync(

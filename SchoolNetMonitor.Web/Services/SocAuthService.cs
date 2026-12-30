@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -7,9 +8,25 @@ namespace SchoolNetMonitor.Web.Services;
 
 public class SocAuthService
 {
+    private const int Pbkdf2Iterations = 100_000;
+    private const int Pbkdf2KeyBytes = 32;
+    public const int MaxFailedLoginAttempts = 5;
+    private static readonly TimeSpan FailureWindow = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(5);
+
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
     private readonly string _filePath;
     private readonly object _fileLock = new();
+    private readonly object _attemptLock = new();
+    private readonly ConcurrentDictionary<string, LoginAttemptTracker> _loginAttempts = new(StringComparer.OrdinalIgnoreCase);
+
+    private sealed class LoginAttemptTracker
+    {
+        public int FailedCount { get; set; }
+        public DateTime FirstFailureUtc { get; set; }
+        public DateTime LastFailureUtc { get; set; }
+        public DateTime? LockedUntilUtc { get; set; }
+    }
 
     public SocAuthService(IWebHostEnvironment env)
     {
@@ -45,12 +62,129 @@ public class SocAuthService
             return null;
         }
 
-        var computed = ComputeHash(rawPass, account.PasswordSalt);
-        return CryptographicOperations.FixedTimeEquals(
-            Encoding.UTF8.GetBytes(computed),
-            Encoding.UTF8.GetBytes(account.PasswordHash))
-            ? account
-            : null;
+        if (!VerifyPasswordHash(rawPass, account.PasswordSalt, account.PasswordHash, out var needsUpgrade))
+        {
+            return null;
+        }
+
+        if (needsUpgrade)
+        {
+            lock (_fileLock)
+            {
+                var freshSettings = LoadInternal();
+                var freshAcc = freshSettings.Accounts.FirstOrDefault(a =>
+                    string.Equals(a.Username, cleanUser, StringComparison.OrdinalIgnoreCase));
+                if (freshAcc != null)
+                {
+                    freshAcc.PasswordSalt = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
+                    freshAcc.PasswordHash = ComputeHash(rawPass, freshAcc.PasswordSalt);
+                    SaveInternal(freshSettings);
+                    account = freshAcc;
+                }
+            }
+        }
+
+        return account;
+    }
+
+    public (bool Allowed, int RetryAfterSeconds, int RemainingAttempts) CheckLoginAllowed(string? clientIp)
+    {
+        var key = NormalizeIpKey(clientIp);
+        var now = DateTime.UtcNow;
+
+        lock (_attemptLock)
+        {
+            PruneStaleAttemptEntriesNoLock(now);
+
+            if (!_loginAttempts.TryGetValue(key, out var state))
+            {
+                return (true, 0, MaxFailedLoginAttempts);
+            }
+
+            if (state.LockedUntilUtc.HasValue)
+            {
+                if (state.LockedUntilUtc.Value > now)
+                {
+                    var retrySec = Math.Max(1, (int)Math.Ceiling((state.LockedUntilUtc.Value - now).TotalSeconds));
+                    return (false, retrySec, 0);
+                }
+
+                _loginAttempts.TryRemove(key, out _);
+                return (true, 0, MaxFailedLoginAttempts);
+            }
+
+            if (now - state.LastFailureUtc > FailureWindow)
+            {
+                _loginAttempts.TryRemove(key, out _);
+                return (true, 0, MaxFailedLoginAttempts);
+            }
+
+            return (true, 0, Math.Max(1, MaxFailedLoginAttempts - state.FailedCount));
+        }
+    }
+
+    public (bool IsNowLocked, int RetryAfterSeconds, int RemainingAttempts) RecordLoginFailure(string? clientIp)
+    {
+        var key = NormalizeIpKey(clientIp);
+        var now = DateTime.UtcNow;
+
+        lock (_attemptLock)
+        {
+            PruneStaleAttemptEntriesNoLock(now);
+
+            var state = _loginAttempts.GetOrAdd(key, _ => new LoginAttemptTracker
+            {
+                FirstFailureUtc = now,
+                LastFailureUtc = now
+            });
+
+            if ((state.LockedUntilUtc.HasValue && state.LockedUntilUtc.Value <= now)
+                || (now - state.LastFailureUtc > FailureWindow))
+            {
+                state.FailedCount = 0;
+                state.FirstFailureUtc = now;
+                state.LockedUntilUtc = null;
+            }
+
+            state.FailedCount++;
+            state.LastFailureUtc = now;
+
+            if (state.FailedCount >= MaxFailedLoginAttempts)
+            {
+                state.LockedUntilUtc = now.Add(LockoutDuration);
+                var retrySec = (int)Math.Ceiling(LockoutDuration.TotalSeconds);
+                return (true, retrySec, 0);
+            }
+
+            return (false, 0, Math.Max(0, MaxFailedLoginAttempts - state.FailedCount));
+        }
+    }
+
+    public void RecordLoginSuccess(string? clientIp)
+    {
+        var key = NormalizeIpKey(clientIp);
+        _loginAttempts.TryRemove(key, out _);
+    }
+
+    private static string NormalizeIpKey(string? clientIp)
+        => string.IsNullOrWhiteSpace(clientIp) ? "unknown" : clientIp.Trim();
+
+    private void PruneStaleAttemptEntriesNoLock(DateTime nowUtc)
+    {
+        if (_loginAttempts.Count < 128)
+        {
+            return;
+        }
+
+        foreach (var kv in _loginAttempts)
+        {
+            var expiredLock = kv.Value.LockedUntilUtc.HasValue && kv.Value.LockedUntilUtc.Value <= nowUtc;
+            var expiredWindow = !kv.Value.LockedUntilUtc.HasValue && (nowUtc - kv.Value.LastFailureUtc > FailureWindow);
+            if (expiredLock || expiredWindow)
+            {
+                _loginAttempts.TryRemove(kv.Key, out _);
+            }
+        }
     }
 
     public (bool Success, string Message) ChangePassword(string username, string newPassword)
@@ -72,7 +206,7 @@ public class SocAuthService
                 return (false, $"Không tìm thấy tài khoản '{cleanUser}'.");
             }
 
-            acc.PasswordSalt = Guid.NewGuid().ToString("N");
+            acc.PasswordSalt = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
             acc.PasswordHash = ComputeHash(pass, acc.PasswordSalt);
             SaveInternal(settings);
         }
@@ -155,8 +289,67 @@ public class SocAuthService
 
     private static string ComputeHash(string password, string salt)
     {
-        var bytes = Encoding.UTF8.GetBytes($"{salt}:{password}");
-        var hash = SHA256.HashData(bytes);
-        return Convert.ToHexString(hash);
+        var saltBytes = Encoding.UTF8.GetBytes(salt);
+        var derived = Rfc2898DeriveBytes.Pbkdf2(
+            Encoding.UTF8.GetBytes(password),
+            saltBytes,
+            Pbkdf2Iterations,
+            HashAlgorithmName.SHA256,
+            Pbkdf2KeyBytes);
+        return $"PBKDF2${Pbkdf2Iterations}${Convert.ToHexString(derived)}";
+    }
+
+    private static bool VerifyPasswordHash(string password, string salt, string storedHash, out bool needsUpgrade)
+    {
+        needsUpgrade = false;
+        if (string.IsNullOrWhiteSpace(storedHash))
+        {
+            return false;
+        }
+
+        if (storedHash.StartsWith("PBKDF2$", StringComparison.Ordinal))
+        {
+            var parts = storedHash.Split('$');
+            if (parts.Length != 3 || !int.TryParse(parts[1], out var iterations) || iterations < 10_000)
+            {
+                return false;
+            }
+
+            byte[] expectedBytes;
+            try
+            {
+                expectedBytes = Convert.FromHexString(parts[2]);
+            }
+            catch
+            {
+                return false;
+            }
+
+            var actualBytes = Rfc2898DeriveBytes.Pbkdf2(
+                Encoding.UTF8.GetBytes(password),
+                Encoding.UTF8.GetBytes(salt),
+                iterations,
+                HashAlgorithmName.SHA256,
+                expectedBytes.Length);
+
+            var ok = CryptographicOperations.FixedTimeEquals(actualBytes, expectedBytes);
+            if (ok && iterations < Pbkdf2Iterations)
+            {
+                needsUpgrade = true;
+            }
+            return ok;
+        }
+
+        // Tương thích ngược tự động với hash SHA-256 1 vòng cũ và tự nâng cấp lên PBKDF2 ngay khi đăng nhập đúng.
+        var legacyBytes = Encoding.UTF8.GetBytes($"{salt}:{password}");
+        var legacyHex = Convert.ToHexString(SHA256.HashData(legacyBytes));
+        var legacyOk = CryptographicOperations.FixedTimeEquals(
+            Encoding.UTF8.GetBytes(legacyHex),
+            Encoding.UTF8.GetBytes(storedHash));
+        if (legacyOk)
+        {
+            needsUpgrade = true;
+        }
+        return legacyOk;
     }
 }
