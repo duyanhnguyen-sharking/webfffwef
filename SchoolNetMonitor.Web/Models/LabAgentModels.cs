@@ -52,7 +52,7 @@ public class LabAgentEventItem
 
 public class LabAgentSettings
 {
-    public string SharedApiKey { get; set; } = "snm-campus-lab-2026";
+    public string SharedApiKey { get; set; } = string.Empty;
     public bool ExamStrictMode { get; set; }
     public bool LinkWithProxyExamMode { get; set; } = true;
     public bool ForbidUsbInExamMode { get; set; } = true;

@@ -8,6 +8,8 @@ namespace SchoolNetMonitor.Web.Services;
 
 public class SocAuthService
 {
+    private const int Pbkdf2Iterations = 100_000;
+    private const int Pbkdf2KeyBytes = 32;
     public const int MaxFailedLoginAttempts = 5;
     private static readonly TimeSpan FailureWindow = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(5);
@@ -60,12 +62,29 @@ public class SocAuthService
             return null;
         }
 
-        var computed = ComputeHash(rawPass, account.PasswordSalt);
-        return CryptographicOperations.FixedTimeEquals(
-            Encoding.UTF8.GetBytes(computed),
-            Encoding.UTF8.GetBytes(account.PasswordHash))
-            ? account
-            : null;
+        if (!VerifyPasswordHash(rawPass, account.PasswordSalt, account.PasswordHash, out var needsUpgrade))
+        {
+            return null;
+        }
+
+        if (needsUpgrade)
+        {
+            lock (_fileLock)
+            {
+                var freshSettings = LoadInternal();
+                var freshAcc = freshSettings.Accounts.FirstOrDefault(a =>
+                    string.Equals(a.Username, cleanUser, StringComparison.OrdinalIgnoreCase));
+                if (freshAcc != null)
+                {
+                    freshAcc.PasswordSalt = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
+                    freshAcc.PasswordHash = ComputeHash(rawPass, freshAcc.PasswordSalt);
+                    SaveInternal(freshSettings);
+                    account = freshAcc;
+                }
+            }
+        }
+
+        return account;
     }
 
     public (bool Allowed, int RetryAfterSeconds, int RemainingAttempts) CheckLoginAllowed(string? clientIp)
@@ -187,7 +206,7 @@ public class SocAuthService
                 return (false, $"Không tìm thấy tài khoản '{cleanUser}'.");
             }
 
-            acc.PasswordSalt = Guid.NewGuid().ToString("N");
+            acc.PasswordSalt = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
             acc.PasswordHash = ComputeHash(pass, acc.PasswordSalt);
             SaveInternal(settings);
         }
@@ -270,8 +289,67 @@ public class SocAuthService
 
     private static string ComputeHash(string password, string salt)
     {
-        var bytes = Encoding.UTF8.GetBytes($"{salt}:{password}");
-        var hash = SHA256.HashData(bytes);
-        return Convert.ToHexString(hash);
+        var saltBytes = Encoding.UTF8.GetBytes(salt);
+        var derived = Rfc2898DeriveBytes.Pbkdf2(
+            Encoding.UTF8.GetBytes(password),
+            saltBytes,
+            Pbkdf2Iterations,
+            HashAlgorithmName.SHA256,
+            Pbkdf2KeyBytes);
+        return $"PBKDF2${Pbkdf2Iterations}${Convert.ToHexString(derived)}";
+    }
+
+    private static bool VerifyPasswordHash(string password, string salt, string storedHash, out bool needsUpgrade)
+    {
+        needsUpgrade = false;
+        if (string.IsNullOrWhiteSpace(storedHash))
+        {
+            return false;
+        }
+
+        if (storedHash.StartsWith("PBKDF2$", StringComparison.Ordinal))
+        {
+            var parts = storedHash.Split('$');
+            if (parts.Length != 3 || !int.TryParse(parts[1], out var iterations) || iterations < 10_000)
+            {
+                return false;
+            }
+
+            byte[] expectedBytes;
+            try
+            {
+                expectedBytes = Convert.FromHexString(parts[2]);
+            }
+            catch
+            {
+                return false;
+            }
+
+            var actualBytes = Rfc2898DeriveBytes.Pbkdf2(
+                Encoding.UTF8.GetBytes(password),
+                Encoding.UTF8.GetBytes(salt),
+                iterations,
+                HashAlgorithmName.SHA256,
+                expectedBytes.Length);
+
+            var ok = CryptographicOperations.FixedTimeEquals(actualBytes, expectedBytes);
+            if (ok && iterations < Pbkdf2Iterations)
+            {
+                needsUpgrade = true;
+            }
+            return ok;
+        }
+
+        // Tương thích ngược tự động với hash SHA-256 1 vòng cũ và tự nâng cấp lên PBKDF2 ngay khi đăng nhập đúng.
+        var legacyBytes = Encoding.UTF8.GetBytes($"{salt}:{password}");
+        var legacyHex = Convert.ToHexString(SHA256.HashData(legacyBytes));
+        var legacyOk = CryptographicOperations.FixedTimeEquals(
+            Encoding.UTF8.GetBytes(legacyHex),
+            Encoding.UTF8.GetBytes(storedHash));
+        if (legacyOk)
+        {
+            needsUpgrade = true;
+        }
+        return legacyOk;
     }
 }

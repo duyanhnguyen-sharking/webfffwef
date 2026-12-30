@@ -1,5 +1,6 @@
 using System.Net;
 using System.Security.Claims;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -12,11 +13,13 @@ namespace SchoolNetMonitor.Web.Controllers;
 public class AuthController : Controller
 {
     private readonly SocAuthService _authService;
+    private readonly IAntiforgery _antiforgery;
     private readonly ILogger<AuthController> _logger;
 
-    public AuthController(SocAuthService authService, ILogger<AuthController> logger)
+    public AuthController(SocAuthService authService, IAntiforgery antiforgery, ILogger<AuthController> logger)
     {
         _authService = authService;
+        _antiforgery = antiforgery;
         _logger = logger;
     }
 
@@ -52,13 +55,17 @@ public class AuthController : Controller
             retry = activeRetrySeconds;
         }
 
+        var afTokens = _antiforgery.GetAndStoreTokens(HttpContext);
+
         var bannerHtml = isAccessDenied
             ? "<div class='banner warn'><strong>Không đủ quyền hạn:</strong> Tài khoản Giám sát viên (Viewer) chỉ có quyền Xem. Vui lòng đăng nhập tài khoản <strong>admin</strong> để thay đổi cấu hình quản trị.</div>"
             : error == 2
                 ? $"<div class='banner err'><strong>Tạm khóa chống Brute-Force:</strong> IP của bạn đã nhập sai quá {SocAuthService.MaxFailedLoginAttempts} lần liên tiếp. Vui lòng thử lại sau <strong>{FormatRetryDuration(Math.Max(retry, 1))}</strong>.</div>"
-                : error == 1
-                    ? $"<div class='banner err'>Sai tên đăng nhập hoặc mật khẩu.{(rem > 0 ? $" Còn <strong>{rem}</strong> lần thử trước khi tạm khóa 5 phút." : string.Empty)}</div>"
-                    : string.Empty;
+                : error == 3
+                    ? "<div class='banner warn'>Phiên biểu mẫu bảo mật (CSRF) đã được làm mới. Vui lòng nhập lại mật khẩu để tiếp tục.</div>"
+                    : error == 1
+                        ? $"<div class='banner err'>Sai tên đăng nhập hoặc mật khẩu.{(rem > 0 ? $" Còn <strong>{rem}</strong> lần thử trước khi tạm khóa 5 phút." : string.Empty)}</div>"
+                        : string.Empty;
 
         var disabledAttr = !allowed ? "disabled" : string.Empty;
 
@@ -172,6 +179,7 @@ public class AuthController : Controller
                     {{bannerHtml}}
 
                     <form method="post" action="/auth/login">
+                        <input type="hidden" name="{{WebUtility.HtmlEncode(afTokens.FormFieldName)}}" value="{{WebUtility.HtmlEncode(afTokens.RequestToken ?? string.Empty)}}" />
                         <input type="hidden" name="returnUrl" value="{{WebUtility.HtmlEncode(safeReturn)}}" />
                         <div class="field">
                             <label class="lbl" for="u">Tên đăng nhập</label>
@@ -193,7 +201,7 @@ public class AuthController : Controller
                 </main>
 
                 <footer class="footer">
-                    🔒 Bảo vệ chống Brute-Force (khóa tạm 5 phút sau <strong>{{SocAuthService.MaxFailedLoginAttempts}}</strong> lần nhập sai) &bull; OWASP Security Headers
+                    🔒 Bảo vệ PBKDF2-SHA256 &bull; Anti-CSRF &bull; Anti-BruteForce (khóa 5 phút sau <strong>{{SocAuthService.MaxFailedLoginAttempts}}</strong> lần sai) &bull; OWASP Headers
                 </footer>
             </body>
             </html>
@@ -212,6 +220,21 @@ public class AuthController : Controller
     {
         var safeRet = NormalizeReturnUrl(returnUrl);
         var clientIp = GetClientIp();
+
+        try
+        {
+            await _antiforgery.ValidateRequestAsync(HttpContext);
+        }
+        catch (AntiforgeryValidationException)
+        {
+            if (HttpContext.User.Identity?.IsAuthenticated == true)
+            {
+                return LocalRedirect(safeRet);
+            }
+
+            _logger.LogWarning("SOC Auth: Rejected login POST with missing/expired CSRF token from IP {ClientIp}.", clientIp);
+            return Redirect($"/Login?error=3&returnUrl={Uri.EscapeDataString(safeRet)}");
+        }
 
         var (allowed, activeRetrySeconds, _) = _authService.CheckLoginAllowed(clientIp);
         if (!allowed)

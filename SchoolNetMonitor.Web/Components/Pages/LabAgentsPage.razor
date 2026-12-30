@@ -166,12 +166,16 @@
         <RadzenTabsItem Text="@($"2. Nhật ký Vi phạm & Cấu hình Khóa Agent ({_events.Count})")" Icon="policy">
             <RadzenCard class="rz-mt-3 rz-mb-4">
                 <RadzenRow Gap="1rem" AlignItems="AlignItems.End">
-                    <RadzenColumn Size="12" SizeMD="4">
-                        <RadzenFormField Text="Khóa Xác thực Agent (X-Agent-Key)" style="width:100%;">
-                            <RadzenTextBox @bind-Value="_cfg.SharedApiKey" style="width:100%;" />
-                        </RadzenFormField>
+                    <RadzenColumn Size="12" SizeMD="5">
+                        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.End" Gap="0.4rem">
+                            <RadzenFormField Text="Khóa Xác thực Agent (X-Agent-Key)" style="flex:1;">
+                                <RadzenTextBox @bind-Value="_cfg.SharedApiKey" style="width:100%;" />
+                            </RadzenFormField>
+                            <RadzenButton Text="Tạo khóa mới" Icon="vpn_key" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
+                                          title="Sinh khóa ngẫu nhiên mật mã học mới" Click="RotateApiKeyAsync" />
+                        </RadzenStack>
                     </RadzenColumn>
-                    <RadzenColumn Size="6" SizeMD="3">
+                    <RadzenColumn Size="6" SizeMD="2">
                         <RadzenFormField Text="Cổng Proxy Bắt buộc" style="width:100%;">
                             <RadzenTextBox @bind-Value="_cfg.ExpectedProxyPort" style="width:100%;" />
                         </RadzenFormField>
@@ -276,6 +280,15 @@
         AgentService.SaveSettings(_cfg);
         Reload();
         NotificationService.Notify(NotificationSeverity.Success, "LabAgent", "Đã lưu cấu hình xác thực & quy chế LabAgent.");
+    }
+
+    private async Task RotateApiKeyAsync()
+    {
+        if (!await RoleGuard.EnsureAdminAsync("đổi khóa API LabAgent")) return;
+        _cfg.SharedApiKey = LabAgentService.GenerateRandomApiKey();
+        AgentService.SaveSettings(_cfg);
+        Reload();
+        NotificationService.Notify(NotificationSeverity.Warning, "Đã tạo khóa X-Agent-Key mới", "Nhớ tải lại hoặc cập nhật khóa mới cho các máy trạm đang chạy SchoolNetLabAgent.ps1.");
     }
 
     private async Task ClearAll()
