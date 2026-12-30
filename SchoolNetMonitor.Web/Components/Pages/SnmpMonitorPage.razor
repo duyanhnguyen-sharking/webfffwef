@@ -1,5 +1,6 @@
 @page "/SnmpMonitor"
 @page "/SnmpMonitor/Index"
+@inject SocRoleGuard RoleGuard
 @inject SnmpMonitorService SnmpService
 @inject NotificationService NotificationService
 
@@ -228,8 +229,9 @@
         }
     }
 
-    private void SaveTargetProfile()
+    private async Task SaveTargetProfile()
     {
+        if (!await RoleGuard.EnsureAdminAsync("lưu hồ sơ thiết bị SNMP")) return;
         var (ok, msg) = SnmpService.AddTarget(new SnmpTargetProfile
         {
             Name = string.IsNullOrWhiteSpace(_saveName) ? $"Switch ({_host})" : _saveName,

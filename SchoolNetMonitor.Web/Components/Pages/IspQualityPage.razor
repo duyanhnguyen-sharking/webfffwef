@@ -1,5 +1,6 @@
 @page "/IspQuality"
 @page "/IspQuality/Index"
+@inject SocRoleGuard RoleGuard
 @inject IServiceScopeFactory ScopeFactory
 @inject IspQualityService IspService
 @inject NotificationService NotificationService
@@ -414,8 +415,9 @@
         }
     }
 
-    private void SaveSettings()
+    private async Task SaveSettings()
     {
+        if (!await RoleGuard.EnsureAdminAsync("lưu cấu hình đo ISP")) return;
         IspService.SaveSettings(_settings);
         NotificationService.Notify(NotificationSeverity.Success, "Đã lưu cấu hình", "Cấu hình đo chất lượng đường Internet định kỳ đã được cập nhật.");
     }
@@ -437,6 +439,7 @@
 
     private async Task ClearHistoryAsync()
     {
+        if (!await RoleGuard.EnsureAdminAsync("xóa lịch sử đo Internet")) return;
         var ok = await DialogService.Confirm("Xóa toàn bộ lịch sử đo chất lượng Internet trong SQLite?", "Xóa lịch sử ISP",
             new ConfirmOptions { OkButtonText = "Xóa hết", CancelButtonText = "Hủy" });
         if (ok != true) return;

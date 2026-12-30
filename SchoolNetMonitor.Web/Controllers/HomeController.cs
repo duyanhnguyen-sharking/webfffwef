@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SchoolNetMonitor.Web.Services;
 
@@ -12,6 +13,7 @@ public class HomeController : Controller
         _cycleService = cycleService;
     }
 
+    [Authorize]
     [HttpGet]
     public async Task<IActionResult> Snapshot(CancellationToken ct)
     {
@@ -19,6 +21,7 @@ public class HomeController : Controller
         return Json(snapshot);
     }
 
+    [AllowAnonymous]
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     public IActionResult Error()
     {

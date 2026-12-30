@@ -2,6 +2,7 @@
 @page "/Home"
 @page "/Home/Index"
 @implements IDisposable
+@inject SocRoleGuard RoleGuard
 @inject IServiceScopeFactory ScopeFactory
 @inject MonitoringStateService StateService
 @inject NotificationService NotificationService
@@ -661,8 +662,9 @@ else
         }
     }
 
-    private void ToggleAutoScan()
+    private async Task ToggleAutoScan()
     {
+        if (!await RoleGuard.EnsureAdminAsync("bật/tắt chế độ quét tự động toàn hệ thống")) return;
         StateService.AutoScanEnabled = !StateService.AutoScanEnabled;
         if (_snapshot != null)
         {

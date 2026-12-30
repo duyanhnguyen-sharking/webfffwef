@@ -1,8 +1,10 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SchoolNetMonitor.Web.Services;
 
 namespace SchoolNetMonitor.Web.Controllers;
 
+[Authorize]
 public class TrafficController : Controller
 {
     private readonly RealNetworkInspectorService _inspector;

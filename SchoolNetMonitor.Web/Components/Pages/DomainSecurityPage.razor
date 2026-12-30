@@ -1,5 +1,6 @@
 @page "/DomainSecurity"
 @page "/DomainSecurity/Index"
+@inject SocRoleGuard RoleGuard
 @inject IServiceScopeFactory ScopeFactory
 @inject DomainSecurityService DomainService
 @inject RealNetworkInspectorService Inspector
@@ -244,6 +245,7 @@
 
     private async Task DeleteRecordAsync(int id)
     {
+        if (!await RoleGuard.EnsureAdminAsync("xóa lịch sử kiểm toán tên miền")) return;
         var ok = await DialogService.Confirm("Xóa bản ghi lịch sử kiểm toán tên miền này?", "Xác nhận xóa",
             new ConfirmOptions { OkButtonText = "Xóa", CancelButtonText = "Hủy" });
         if (ok != true) return;

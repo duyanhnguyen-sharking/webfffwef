@@ -1,6 +1,7 @@
 @page "/Syslog"
 @page "/Syslog/Index"
 @implements IDisposable
+@inject SocRoleGuard RoleGuard
 @inject IServiceScopeFactory ScopeFactory
 @inject SyslogCollectorService SyslogService
 @inject RealNetworkInspectorService Inspector
@@ -248,18 +249,20 @@
         _uniqueSources = stats.Select(x => x.SourceIp).Distinct().Count();
     }
 
-    private void StartCollector() { var (ok, msg) = SyslogService.Start(); _rt = SyslogService.GetRuntimeStatus(); NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Error, "Syslog", msg); }
-    private void StopCollector() { var (_, msg) = SyslogService.Stop(); _rt = SyslogService.GetRuntimeStatus(); NotificationService.Notify(NotificationSeverity.Info, "Syslog", msg); }
-    private void SaveSettings() { var (ok, msg) = SyslogService.UpdateSettings(_cfg.ListenPort, _cfg.AutoStart, _cfg.AlertTelegramOnHighSeverity, _cfg.AlertMinSeverityCode, _cfg.AlertCooldownSeconds, _cfg.MaxEventsPerIpPerMinute, _cfg.EnableIpWhitelist, _cfg.AllowedSourceIpsCsv); _rt = SyslogService.GetRuntimeStatus(); NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Error, "Syslog", msg); }
+    private async Task StartCollector() { if (!await RoleGuard.EnsureAdminAsync("bật trạm Syslog")) return; var (ok, msg) = SyslogService.Start(); _rt = SyslogService.GetRuntimeStatus(); NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Error, "Syslog", msg); }
+    private async Task StopCollector() { if (!await RoleGuard.EnsureAdminAsync("dừng trạm Syslog")) return; var (_, msg) = SyslogService.Stop(); _rt = SyslogService.GetRuntimeStatus(); NotificationService.Notify(NotificationSeverity.Info, "Syslog", msg); }
+    private async Task SaveSettings() { if (!await RoleGuard.EnsureAdminAsync("thay đổi cấu hình Syslog")) return; var (ok, msg) = SyslogService.UpdateSettings(_cfg.ListenPort, _cfg.AutoStart, _cfg.AlertTelegramOnHighSeverity, _cfg.AlertMinSeverityCode, _cfg.AlertCooldownSeconds, _cfg.MaxEventsPerIpPerMinute, _cfg.EnableIpWhitelist, _cfg.AllowedSourceIpsCsv); _rt = SyslogService.GetRuntimeStatus(); NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Error, "Syslog", msg); }
 
     private async Task SendTestAsync(string preset)
     {
+        if (!await RoleGuard.EnsureAdminAsync("gửi gói UDP kiểm thử vào hệ thống")) return;
         var (ok, msg) = await SyslogService.SendRealUdpSelfTestAsync(preset);
         NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Error, "UDP Syslog Test", msg);
     }
 
     private async Task ClearAllAsync()
     {
+        if (!await RoleGuard.EnsureAdminAsync("xóa lịch sử Syslog")) return;
         var ok = await DialogService.Confirm("Xóa toàn bộ lịch sử sự kiện Syslog trong cơ sở dữ liệu SQLite?", "Xác nhận xóa Syslog",
             new ConfirmOptions { OkButtonText = "Xóa hết", CancelButtonText = "Hủy" });
         if (ok != true) return;

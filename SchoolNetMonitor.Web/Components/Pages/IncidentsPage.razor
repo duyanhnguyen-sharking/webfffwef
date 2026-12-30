@@ -1,5 +1,6 @@
 @page "/Incidents"
 @page "/Incidents/Index"
+@inject SocRoleGuard RoleGuard
 @inject IServiceScopeFactory ScopeFactory
 @inject NotificationService NotificationService
 @inject DialogService DialogService
@@ -27,7 +28,11 @@
 
         @if (_openCount > 0)
         {
-            <RadzenButton Text="Đóng tất cả đang mở" Icon="done_all" ButtonStyle="ButtonStyle.Success" Size="ButtonSize.Small" Click="ResolveAllAsync" />
+            <AuthorizeView Roles="Admin">
+                <Authorized>
+                    <RadzenButton Text="Đóng tất cả đang mở" Icon="done_all" ButtonStyle="ButtonStyle.Success" Size="ButtonSize.Small" Click="ResolveAllAsync" />
+                </Authorized>
+            </AuthorizeView>
         }
     </RadzenStack>
 </RadzenStack>
@@ -124,8 +129,15 @@
                 <Template Context="a">
                     @if (!a.IsResolved)
                     {
-                        <RadzenButton Text="Đóng" Icon="check" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Success"
-                                      Click="@(() => ResolveSingleAsync(a))" />
+                        <AuthorizeView Roles="Admin">
+                            <Authorized>
+                                <RadzenButton Text="Đóng" Icon="check" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Success"
+                                              Click="@(() => ResolveSingleAsync(a))" />
+                            </Authorized>
+                            <NotAuthorized>
+                                <span class="soc-muted">Chỉ xem</span>
+                            </NotAuthorized>
+                        </AuthorizeView>
                     }
                     else
                     {
@@ -197,6 +209,7 @@
 
     private async Task ResolveSingleAsync(IncidentAlert alert)
     {
+        if (!await RoleGuard.EnsureAdminAsync("đóng sự cố")) return;
         using var scope = ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var entity = await db.IncidentAlerts.FirstOrDefaultAsync(a => a.Id == alert.Id);
@@ -212,6 +225,7 @@
 
     private async Task ResolveAllAsync()
     {
+        if (!await RoleGuard.EnsureAdminAsync("đóng toàn bộ sự cố")) return;
         var ok = await DialogService.Confirm(
             $"Xác nhận đánh dấu đã khắc phục toàn bộ {_openCount} sự cố đang mở?",
             "Đóng tất cả sự cố",

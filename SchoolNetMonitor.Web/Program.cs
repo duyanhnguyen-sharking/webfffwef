@@ -70,6 +70,7 @@ builder.Services.AddSingleton<DomainSecurityService>();
 builder.Services.AddSingleton<SnmpMonitorService>();
 builder.Services.AddSingleton<LabAgentService>();
 builder.Services.AddSingleton<RootCauseCorrelationService>();
+builder.Services.AddScoped<SocRoleGuard>();
 builder.Services.AddScoped<NetworkProbeService>();
 builder.Services.AddScoped<MonitoringCycleService>();
 builder.Services.AddHostedService<MonitoringBackgroundService>();
@@ -116,7 +117,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
 
-app.MapHub<MonitoringHub>("/hubs/monitoring");
+app.MapHub<MonitoringHub>("/hubs/monitoring").RequireAuthorization();
 app.MapRazorComponents<SchoolNetMonitor.Web.Components.App>()
     .AddInteractiveServerRenderMode()
     .RequireAuthorization();

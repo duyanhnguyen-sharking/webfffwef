@@ -1,5 +1,6 @@
 @page "/PacketAnalyzer"
 @page "/PacketAnalyzer/Index"
+@inject SocRoleGuard RoleGuard
 @inject PacketAnalyzerService PcapService
 @inject TelegramAlertService TelegramService
 @inject NotificationService NotificationService
@@ -277,6 +278,7 @@
 
     private async Task CaptureLiveAsync()
     {
+        if (!await RoleGuard.EnsureAdminAsync("bắt gói tin trực tiếp trên card mạng")) return;
         _busy = true;
         try
         {

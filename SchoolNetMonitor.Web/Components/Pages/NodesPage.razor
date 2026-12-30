@@ -1,5 +1,6 @@
 @page "/Nodes"
 @page "/Nodes/Index"
+@inject SocRoleGuard RoleGuard
 @inject IServiceScopeFactory ScopeFactory
 @inject RealNetworkInspectorService Inspector
 @inject NotificationService NotificationService
@@ -105,7 +106,14 @@
                         </RadzenDataGridColumn>
                         <RadzenDataGridColumn Title="Giám sát" Width="90px" Sortable="false" Filterable="false">
                             <Template Context="n">
-                                <RadzenSwitch Value="@n.IsEnabled" Change="@((bool val) => ToggleEnabledAsync(n, val))" />
+                                <AuthorizeView Roles="Admin">
+                                    <Authorized>
+                                        <RadzenSwitch Value="@n.IsEnabled" Change="@((bool val) => ToggleEnabledAsync(n, val))" />
+                                    </Authorized>
+                                    <NotAuthorized>
+                                        <span class="soc-muted">@(n.IsEnabled ? "Bật" : "Tắt")</span>
+                                    </NotAuthorized>
+                                </AuthorizeView>
                             </Template>
                         </RadzenDataGridColumn>
                         <RadzenDataGridColumn Title="Thao tác" Width="135px" Sortable="false" Filterable="false">
@@ -113,8 +121,12 @@
                                 <RadzenStack Orientation="Orientation.Horizontal" Gap="0.35rem">
                                     <RadzenButton Text="Chi tiết" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Info" Variant="Variant.Outlined"
                                                   Click="@(() => Nav.NavigateTo($"/Nodes/Details/{n.Id}"))" />
-                                    <RadzenButton Icon="delete" title="Xóa thiết bị" aria-label="Xóa thiết bị" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined"
-                                                  Click="@(() => ConfirmDeleteNodeAsync(n))" />
+                                    <AuthorizeView Roles="Admin">
+                                        <Authorized>
+                                            <RadzenButton Icon="delete" title="Xóa thiết bị" aria-label="Xóa thiết bị" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined"
+                                                          Click="@(() => ConfirmDeleteNodeAsync(n))" />
+                                        </Authorized>
+                                    </AuthorizeView>
                                 </RadzenStack>
                             </Template>
                         </RadzenDataGridColumn>
@@ -323,6 +335,7 @@
 
     private async Task ToggleEnabledAsync(NetworkNode node, bool enabled)
     {
+        if (!await RoleGuard.EnsureAdminAsync("bật/tắt giám sát thiết bị")) return;
         using var scope = ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var entity = await db.NetworkNodes.FirstOrDefaultAsync(n => n.Id == node.Id);
@@ -337,6 +350,7 @@
 
     private async Task ConfirmDeleteNodeAsync(NetworkNode node)
     {
+        if (!await RoleGuard.EnsureAdminAsync("xóa thiết bị giám sát")) return;
         var ok = await DialogService.Confirm(
             $"Xác nhận xóa thiết bị '{node.Name}' ({node.HostAddress}) khỏi danh sách giám sát?",
             "Xóa thiết bị",
@@ -377,6 +391,7 @@
 
     private async Task AddDiscoveredAsync(DiscoveredLanDevice dev)
     {
+        if (!await RoleGuard.EnsureAdminAsync("thêm thiết bị mới vào danh sách")) return;
         using var scope = ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         if (await db.NetworkNodes.AnyAsync(n => n.HostAddress == dev.IpAddress && n.Port == null))
@@ -408,6 +423,7 @@
 
     private async Task CreateNodeAsync()
     {
+        if (!await RoleGuard.EnsureAdminAsync("thêm thiết bị giám sát mới")) return;
         if (string.IsNullOrWhiteSpace(_newName) || string.IsNullOrWhiteSpace(_newHost))
         {
             NotificationService.Notify(NotificationSeverity.Warning, "Thiếu thông tin", "Vui lòng nhập Tên thiết bị và Địa chỉ IP/URL.");

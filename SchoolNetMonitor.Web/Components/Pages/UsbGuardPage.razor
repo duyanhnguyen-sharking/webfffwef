@@ -1,6 +1,7 @@
 @page "/UsbGuard"
 @page "/UsbGuard/Index"
 @implements IDisposable
+@inject SocRoleGuard RoleGuard
 @inject UsbHardwareGuardService UsbService
 @inject NotificationService NotificationService
 @inject DialogService DialogService
@@ -385,6 +386,7 @@
 
     private async Task CaptureBaselineAsync()
     {
+        if (!await RoleGuard.EnsureAdminAsync("chốt Kho Phần cứng Tin cậy")) return;
         _capturing = true;
         try
         {
@@ -398,8 +400,9 @@
         }
     }
 
-    private void ToggleExamMode()
+    private async Task ToggleExamMode()
     {
+        if (!await RoleGuard.EnsureAdminAsync("bật/tắt chế độ cấm USB phòng thi")) return;
         var next = !_cfg.StrictExamUsbAlertMode;
         UsbService.SetStrictExamUsbMode(next);
         Reload();
@@ -409,8 +412,9 @@
             next ? "Đã BẬT chế độ nghiêm ngặt: Cấm mọi USB lưu trữ, điện thoại & card mạng USB 4G!" : "Đã chuyển về chế độ giám sát tiêu chuẩn.");
     }
 
-    private void SaveSettings()
+    private async Task SaveSettings()
     {
+        if (!await RoleGuard.EnsureAdminAsync("lưu cấu hình USB Guard")) return;
         UsbService.UpdateGeneralSettings(
             _cfg.Enabled,
             _cfg.PollIntervalSeconds,
@@ -424,35 +428,40 @@
         NotificationService.Notify(NotificationSeverity.Success, "USB Guard", "Đã lưu cấu hình giám sát USB & Phần cứng.");
     }
 
-    private void ApproveRawDevice(UsbDetectedDevice dev)
+    private async Task ApproveRawDevice(UsbDetectedDevice dev)
     {
+        if (!await RoleGuard.EnsureAdminAsync("duyệt thiết bị USB tin cậy")) return;
         var (ok, msg) = UsbService.ApproveDevice(dev);
         Reload();
         NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Warning, "Kho Phần cứng Tin cậy", msg);
     }
 
-    private void ApproveFindingItem(UsbFindingItem f)
+    private async Task ApproveFindingItem(UsbFindingItem f)
     {
+        if (!await RoleGuard.EnsureAdminAsync("duyệt thiết bị USB tin cậy")) return;
         var (ok, msg) = UsbService.ApproveFinding(f);
         Reload();
         NotificationService.Notify(ok ? NotificationSeverity.Success : NotificationSeverity.Warning, "Kho Phần cứng Tin cậy", msg);
     }
 
-    private void RemoveTrusted(string key)
+    private async Task RemoveTrusted(string key)
     {
+        if (!await RoleGuard.EnsureAdminAsync("xóa thiết bị khỏi Kho Tin cậy")) return;
         UsbService.RemoveTrustedDevice(key);
         Reload();
     }
 
-    private void BanDeviceItem(string key, string vidPid, string name, string reason)
+    private async Task BanDeviceItem(string key, string vidPid, string name, string reason)
     {
+        if (!await RoleGuard.EnsureAdminAsync("cấm thiết bị USB")) return;
         var (ok, msg) = UsbService.BanDevice(key, vidPid, name, reason);
         Reload();
         NotificationService.Notify(ok ? NotificationSeverity.Warning : NotificationSeverity.Error, "Danh sách Cấm USB", msg);
     }
 
-    private void Unban(string key)
+    private async Task Unban(string key)
     {
+        if (!await RoleGuard.EnsureAdminAsync("gỡ cấm thiết bị USB")) return;
         UsbService.UnbanDevice(key);
         Reload();
         NotificationService.Notify(NotificationSeverity.Info, "Gỡ cấm USB", "Đã gỡ thiết bị khỏi Danh sách Cấm.");
@@ -460,6 +469,7 @@
 
     private async Task ClearHistoryAsync()
     {
+        if (!await RoleGuard.EnsureAdminAsync("xóa nhật ký USB")) return;
         var ok = await DialogService.Confirm("Xóa toàn bộ nhật ký cắm / rút thiết bị USB?", "Xác nhận xóa nhật ký USB",
             new ConfirmOptions { OkButtonText = "Xóa hết", CancelButtonText = "Hủy" });
         if (ok != true) return;
