@@ -737,10 +737,7 @@ public class UsbHardwareGuardService
             .Where(d => !settings.HideSystemHubsAndInternal || !d.IsInternalHubOrController)
             .ToList();
 
-        var trustedKeys = (settings.TrustedDevices ?? new List<UsbTrustedDeviceItem>())
-            .Select(t => t.DeviceKey)
-            .Where(k => !string.IsNullOrWhiteSpace(k))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var trustedList = settings.TrustedDevices ?? new List<UsbTrustedDeviceItem>();
 
         var bannedByKey = (settings.BannedDevices ?? new List<UsbBannedDeviceItem>())
             .Where(b => !string.IsNullOrWhiteSpace(b.DeviceKey))
@@ -748,10 +745,12 @@ public class UsbHardwareGuardService
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
         var findings = new List<UsbFindingItem>();
-        var hasBaseline = trustedKeys.Count > 0;
+        var hasBaseline = trustedList.Count > 0;
 
         foreach (var dev in visibleDevices)
         {
+            var isTrustedDev = IsDeviceTrusted(dev, trustedList);
+
             // 1) Blacklisted device -> Always Critical!
             if (bannedByKey.TryGetValue(dev.DeviceKey, out var banned))
             {
@@ -766,7 +765,7 @@ public class UsbHardwareGuardService
             // 2) USB Network / 4G Tethering (RNDIS / USB Wi-Fi / USB LAN) -> Bypass network risk!
             if (dev.IsUsbNetworkAdapter || dev.CategoryCode == "USB_NETWORK")
             {
-                if (examStrictActive || !trustedKeys.Contains(dev.DeviceKey))
+                if (examStrictActive || !isTrustedDev)
                 {
                     findings.Add(CreateFinding(
                         dev,
@@ -790,7 +789,7 @@ public class UsbHardwareGuardService
             }
 
             // 4) Compare against Trusted Hardware Baseline
-            if (hasBaseline && !trustedKeys.Contains(dev.DeviceKey))
+            if (hasBaseline && !isTrustedDev)
             {
                 var isHighRisk = examStrictActive
                                  || dev.IsRemovableStorage
@@ -832,7 +831,7 @@ public class UsbHardwareGuardService
         if (findings.Count == 0)
         {
             summary = hasBaseline
-                ? $"An toàn: {visibleDevices.Count} thiết bị ngoại vi khớp Kho Tin cậy ({trustedKeys.Count} mẫu), 0 USB lạ."
+                ? $"An toàn: {visibleDevices.Count} thiết bị ngoại vi khớp Kho Tin cậy ({trustedList.Count} mẫu), 0 USB lạ."
                 : $"Đang nhận diện {visibleDevices.Count} thiết bị ngoại vi (0 USB lưu trữ rời). Bấm 'Chốt Phần cứng Đang Cắm Làm Chuẩn' để bật canh gác.";
         }
         else
@@ -849,7 +848,7 @@ public class UsbHardwareGuardService
             Status = status,
             ExamStrictActive = examStrictActive,
             ConnectedCount = visibleDevices.Count,
-            BaselineCount = trustedKeys.Count,
+            BaselineCount = trustedList.Count,
             RogueCount = findings.Count,
             RemovableStorageCount = storCount,
             UsbNetworkCount = netCount,
@@ -1382,6 +1381,35 @@ public class UsbHardwareGuardService
         TrustedDevices = s.TrustedDevices.ToList(),
         BannedDevices = s.BannedDevices.ToList()
     };
+
+    public static bool IsDeviceTrusted(UsbDetectedDevice dev, IReadOnlyCollection<UsbTrustedDeviceItem>? trustedDevices)
+    {
+        if (trustedDevices == null || trustedDevices.Count == 0)
+        {
+            return false;
+        }
+
+        if (trustedDevices.Any(t => string.Equals(t.DeviceKey, dev.DeviceKey, StringComparison.OrdinalIgnoreCase)))
+        {
+            return true;
+        }
+
+        // Với chuột/bàn phím/webcam không có Serial Number (Serial = "-"), Windows đổi hậu tố cổng khi cắm sang lỗ USB khác.
+        // Cho phép khớp theo cặp VID:PID đã được duyệt trong cùng nhóm HID/Audio-Video (không áp dụng cho USB lưu trữ hay 4G).
+        var noSerial = string.IsNullOrWhiteSpace(dev.SerialNumber) || dev.SerialNumber == "-";
+        if (noSerial
+            && dev.CategoryCode is "USB_HID" or "USB_AUDIO_VIDEO"
+            && !string.IsNullOrWhiteSpace(dev.VidPid)
+            && dev.VidPid != "-")
+        {
+            return trustedDevices.Any(t =>
+                t.CategoryCode == dev.CategoryCode
+                && (string.IsNullOrWhiteSpace(t.SerialNumber) || t.SerialNumber == "-")
+                && string.Equals(t.VidPid, dev.VidPid, StringComparison.OrdinalIgnoreCase));
+        }
+
+        return false;
+    }
 
     private static UsbHardwareGuardSettings NormalizeSettings(UsbHardwareGuardSettings s) => new()
     {

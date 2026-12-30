@@ -168,7 +168,7 @@
                         <RadzenDataGridColumn Title="Thao tác" Width="170px" Sortable="false">
                             <Template Context="d">
                                 <RadzenStack Orientation="Orientation.Horizontal" Gap="0.35rem">
-                                    @if (!IsTrusted(d.DeviceKey))
+                                    @if (!IsTrusted(d))
                                     {
                                         <RadzenButton Text="Tin cậy" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Success" Variant="Variant.Outlined"
                                                       Click="@(() => ApproveRawDevice(d))" />
@@ -477,8 +477,8 @@
         Reload();
     }
 
-    private bool IsTrusted(string key)
-        => _cfg.TrustedDevices.Any(t => string.Equals(t.DeviceKey, key, StringComparison.OrdinalIgnoreCase));
+    private bool IsTrusted(UsbDetectedDevice d)
+        => UsbHardwareGuardService.IsDeviceTrusted(d, _cfg.TrustedDevices);
 
     private bool IsBanned(string key)
         => _cfg.BannedDevices.Any(b => string.Equals(b.DeviceKey, key, StringComparison.OrdinalIgnoreCase));
@@ -493,7 +493,7 @@
                 ? (BadgeStyle.Danger, finding.AlertCode == "EXAM_USB_VIOLATION" ? "Vi phạm Thi" : "Nguy cơ cao")
                 : (BadgeStyle.Warning, "USB Lạ");
         }
-        if (IsTrusted(d.DeviceKey)) return (BadgeStyle.Success, "Tin cậy");
+        if (IsTrusted(d)) return (BadgeStyle.Success, "Tin cậy");
         return (BadgeStyle.Light, "Đang cắm");
     }
 

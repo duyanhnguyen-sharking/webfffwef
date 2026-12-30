@@ -98,7 +98,9 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
-app.UseHttpsRedirection();
+app.UseWhen(
+    ctx => !ctx.Request.Path.StartsWithSegments("/api/agent", StringComparison.OrdinalIgnoreCase),
+    branch => branch.UseHttpsRedirection());
 app.Use(async (context, next) =>
 {
     var headers = context.Response.Headers;
