@@ -69,85 +69,132 @@ public class AuthController : Controller
                 <meta charset="utf-8" />
                 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
                 <title>Đăng nhập SOC — SchoolNetMonitor</title>
+                <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
                 <style>
-                    * { box-sizing: border-box; font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif; }
+                    * { box-sizing: border-box; font-family: "Plus Jakarta Sans", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif; }
                     body {
-                        margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px;
-                        background:
-                            radial-gradient(ellipse 720px 420px at 18% 12%, rgba(20,184,166,0.15), transparent 70%),
-                            radial-gradient(ellipse 760px 440px at 84% 88%, rgba(139,92,246,0.18), transparent 70%),
-                            #080a16;
-                        color: #e8edf7;
+                        margin: 0; min-height: 100vh; display: flex; flex-direction: column; justify-content: space-between;
+                        padding: 24px 28px; color: #f4f4f5; background-color: #09090b;
+                        background-image: radial-gradient(ellipse 680px 300px at 50% 0%, rgba(52,211,153,0.13), transparent 72%);
+                        -webkit-font-smoothing: antialiased;
                     }
-                    .card {
-                        width: 100%; max-width: 440px; padding: 28px 26px; border-radius: 18px;
-                        background: linear-gradient(180deg, rgba(20,25,48,0.96) 0%, rgba(13,17,34,0.98) 100%);
-                        border: 1px solid rgba(45,212,191,0.30);
-                        box-shadow: 0 22px 48px rgba(0,0,0,0.68);
+                    .topbar {
+                        width: 100%; max-width: 1080px; margin: 0 auto;
+                        display: flex; align-items: center; justify-content: space-between; gap: 12px;
                     }
-                    .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
-                    .logo {
-                        width: 42px; height: 42px; border-radius: 11px; display: flex; align-items: center; justify-content: center;
-                        background: linear-gradient(135deg, rgba(20,184,166,0.25), rgba(139,92,246,0.34));
-                        border: 1px solid rgba(45,212,191,0.45); color: #2dd4bf; font-weight: 900; font-size: 19px;
+                    .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: #ffffff; }
+                    .brand-name { font-size: 15px; font-weight: 700; letter-spacing: -0.015em; }
+                    .ver-pill {
+                        font-size: 11.5px; font-weight: 600; color: #a1a1aa; padding: 4px 11px;
+                        border-radius: 999px; background: #18181b; border: 1px solid #27272a;
                     }
-                    .title { font-size: 20px; font-weight: 800; color: #fff; letter-spacing: -0.02em; }
-                    .sub { font-size: 12.5px; color: #94a3b8; margin-top: 2px; }
-                    .banner { padding: 10px 13px; border-radius: 10px; font-size: 12.5px; line-height: 1.55; margin-bottom: 14px; }
-                    .banner.err { background: rgba(244,63,94,0.14); border: 1px solid rgba(244,63,94,0.42); color: #ffe4e6; }
-                    .banner.warn { background: rgba(249,115,22,0.14); border: 1px solid rgba(249,115,22,0.42); color: #ffedd5; }
-                    label.lbl { display: block; font-size: 12.5px; font-weight: 700; color: #dbe7fb; margin-bottom: 6px; }
+                    .stage {
+                        width: 100%; max-width: 380px; margin: auto; padding: 28px 0;
+                    }
+                    .head { text-align: center; margin-bottom: 24px; }
+                    .head-logo { display: inline-flex; margin-bottom: 14px; filter: drop-shadow(0 8px 22px rgba(16,185,129,0.18)); }
+                    .title { font-size: 24px; font-weight: 700; color: #ffffff; letter-spacing: -0.025em; margin: 0; }
+                    .sub { font-size: 13px; color: #a1a1aa; margin-top: 6px; line-height: 1.5; }
+                    .banner {
+                        padding: 11px 13px; border-radius: 10px; font-size: 12.5px; line-height: 1.55; margin-bottom: 16px;
+                    }
+                    .banner.err { background: rgba(244,63,94,0.12); border: 1px solid rgba(244,63,94,0.38); color: #fecdd3; }
+                    .banner.warn { background: rgba(249,115,22,0.12); border: 1px solid rgba(249,115,22,0.38); color: #fed7aa; }
+                    .field { margin-bottom: 14px; }
+                    label.lbl { display: block; font-size: 12.5px; font-weight: 500; color: #d4d4d8; margin-bottom: 6px; }
                     input.inp {
-                        width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(148,163,184,0.30);
-                        background: #0b0f20; color: #fff; font-size: 14px; outline: none; margin-bottom: 14px;
+                        width: 100%; padding: 10px 13px; border-radius: 9px; border: 1px solid #27272a;
+                        background: rgba(24,24,27,0.92); color: #ffffff; font-size: 13.5px; outline: none;
+                        transition: border-color 0.15s ease, box-shadow 0.15s ease;
                     }
-                    input.inp:focus { border-color: #2dd4bf; box-shadow: 0 0 0 3px rgba(20,184,166,0.18); }
-                    input.inp:disabled { opacity: 0.55; cursor: not-allowed; }
-                    .row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; font-size: 12.5px; color: #cbd5e1; }
-                    .tag { padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; background: rgba(20,184,166,0.15); border: 1px solid rgba(45,212,191,0.34); color: #5eead4; }
+                    input.inp::placeholder { color: #71717a; }
+                    input.inp:focus { border-color: #34d399; box-shadow: 0 0 0 3px rgba(52,211,153,0.16); }
+                    input.inp:disabled { opacity: 0.5; cursor: not-allowed; }
+                    .row {
+                        display: flex; align-items: center; justify-content: space-between; gap: 8px;
+                        margin: 4px 0 18px; font-size: 12.5px; color: #a1a1aa;
+                    }
+                    .chk { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; user-select: none; }
+                    .chk input { accent-color: #34d399; width: 14px; height: 14px; cursor: pointer; }
+                    .role-tag { color: #34d399; font-weight: 600; font-size: 12px; }
                     button.submit {
-                        width: 100%; padding: 11px 16px; border-radius: 10px; border: 1px solid rgba(45,212,191,0.45);
-                        background: linear-gradient(135deg, #14b8a6 0%, #0d9488 100%); color: #042f2e;
-                        font-weight: 800; font-size: 14px; cursor: pointer; box-shadow: 0 6px 20px rgba(20,184,166,0.28);
+                        width: 100%; padding: 11px 16px; border-radius: 9px; border: 1px solid #ffffff;
+                        background: #ffffff; color: #09090b; font-weight: 600; font-size: 13.5px; cursor: pointer;
+                        transition: background-color 0.15s ease, transform 0.08s ease;
                     }
-                    button.submit:hover { filter: brightness(1.07); }
-                    button.submit:disabled { opacity: 0.5; cursor: not-allowed; filter: none; }
-                    .sec-note {
-                        margin-top: 16px; padding: 10px 12px; border-radius: 10px;
-                        background: rgba(15,23,42,0.70); border: 1px solid rgba(148,163,184,0.18);
-                        font-size: 11.5px; line-height: 1.55; color: #94a3b8;
+                    button.submit:hover { background: #e4e4e7; border-color: #e4e4e7; }
+                    button.submit:active { transform: translateY(1px); }
+                    button.submit:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+                    .footer {
+                        text-align: center; font-size: 12px; color: #71717a; line-height: 1.6;
                     }
+                    .footer strong { color: #a1a1aa; font-weight: 600; }
                 </style>
             </head>
             <body>
-                <div class="card">
-                    <div class="brand">
-                        <div class="logo">⚡</div>
-                        <div>
-                            <div class="title">SchoolNetMonitor SOC</div>
-                            <div class="sub">Hệ thống Giám sát Hạ tầng &amp; An ninh Mạng Trường học</div>
+                <header class="topbar">
+                    <a class="brand" href="/Login">
+                        <svg width="32" height="32" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                            <defs>
+                                <linearGradient id="gSNTop" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+                                    <stop stop-color="#34d399"/>
+                                    <stop offset="1" stop-color="#059669"/>
+                                </linearGradient>
+                            </defs>
+                            <rect x="4" y="4" width="56" height="56" rx="15" fill="#090d16" stroke="url(#gSNTop)" stroke-width="3"/>
+                            <path d="M29 21H18.5C16.3 21 14.5 22.8 14.5 25C14.5 27.2 16.3 29 18.5 29H25.5C27.7 29 29.5 30.8 29.5 33V39C29.5 41.2 27.7 43 25.5 43H14.5" stroke="#f8fafc" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M36.5 43V21L49.5 43V21" stroke="#34d399" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        <span class="brand-name">SchoolNetMonitor</span>
+                    </a>
+                    <span class="ver-pill">v3.0 SOC</span>
+                </header>
+
+                <main class="stage">
+                    <div class="head">
+                        <div class="head-logo">
+                            <svg width="52" height="52" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="SchoolNetMonitor Logo">
+                                <defs>
+                                    <linearGradient id="gSNHero" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+                                        <stop stop-color="#34d399"/>
+                                        <stop offset="1" stop-color="#059669"/>
+                                    </linearGradient>
+                                </defs>
+                                <rect x="4" y="4" width="56" height="56" rx="15" fill="#090d16" stroke="url(#gSNHero)" stroke-width="2.8"/>
+                                <path d="M29 21H18.5C16.3 21 14.5 22.8 14.5 25C14.5 27.2 16.3 29 18.5 29H25.5C27.7 29 29.5 30.8 29.5 33V39C29.5 41.2 27.7 43 25.5 43H14.5" stroke="#f8fafc" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path d="M36.5 43V21L49.5 43V21" stroke="#34d399" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
                         </div>
+                        <h1 class="title">Đăng nhập SOC</h1>
+                        <div class="sub">Trung tâm vận hành &amp; giám sát hạ tầng mạng trường học</div>
                     </div>
+
                     {{bannerHtml}}
+
                     <form method="post" action="/auth/login">
                         <input type="hidden" name="returnUrl" value="{{WebUtility.HtmlEncode(safeReturn)}}" />
-                        <label class="lbl" for="u">Tên đăng nhập</label>
-                        <input class="inp" id="u" type="text" name="username" required maxlength="64" autocomplete="username" placeholder="Nhập tài khoản quản trị hoặc giám sát" {{disabledAttr}} />
-                        <label class="lbl" for="p">Mật khẩu</label>
-                        <input class="inp" id="p" type="password" name="password" required maxlength="128" autocomplete="current-password" placeholder="Nhập mật khẩu..." {{disabledAttr}} />
-                        <div class="row">
-                            <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
-                                <input type="checkbox" name="rememberMe" value="true" checked {{disabledAttr}} />
-                                <span>Duy trì phiên trực SOC</span>
-                            </label>
-                            <span class="tag">RBAC • Anti-BruteForce</span>
+                        <div class="field">
+                            <label class="lbl" for="u">Tên đăng nhập</label>
+                            <input class="inp" id="u" type="text" name="username" required maxlength="64" autocomplete="username" placeholder="Nhập tài khoản..." {{disabledAttr}} />
                         </div>
-                        <button class="submit" type="submit" {{disabledAttr}}>Đăng nhập Trung tâm Giám sát</button>
+                        <div class="field">
+                            <label class="lbl" for="p">Mật khẩu</label>
+                            <input class="inp" id="p" type="password" name="password" required maxlength="128" autocomplete="current-password" placeholder="Nhập mật khẩu..." {{disabledAttr}} />
+                        </div>
+                        <div class="row">
+                            <label class="chk">
+                                <input type="checkbox" name="rememberMe" value="true" checked {{disabledAttr}} />
+                                <span>Duy trì phiên trực</span>
+                            </label>
+                            <span class="role-tag">RBAC 2 Vai trò</span>
+                        </div>
+                        <button class="submit" type="submit" {{disabledAttr}}>Tiếp tục vào bảng điều khiển &rarr;</button>
                     </form>
-                    <div class="sec-note">
-                        🔒 Phiên đăng nhập được bảo vệ chống Brute-Force (khóa tạm IP 5 phút sau {{SocAuthService.MaxFailedLoginAttempts}} lần nhập sai liên tiếp). Đổi mật khẩu tại mục <strong>Cấu hình &rarr; Tài khoản SOC</strong>.
-                    </div>
-                </div>
+                </main>
+
+                <footer class="footer">
+                    🔒 Bảo vệ chống Brute-Force (khóa tạm 5 phút sau <strong>{{SocAuthService.MaxFailedLoginAttempts}}</strong> lần nhập sai) &bull; OWASP Security Headers
+                </footer>
             </body>
             </html>
             """;
