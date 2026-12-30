@@ -45,7 +45,7 @@
                             <RadzenIcon Icon="@(isAdmin ? "admin_panel_settings" : "visibility")" style="font-size:14px;" />
                             <span>@auth.User.Identity?.Name (@(isAdmin ? "Admin" : "Viewer"))</span>
                         </span>
-                        <a href="/auth/logout" title="Đăng xuất"
+                        <a href="/auth/logout" data-enhance-nav="false" title="Đăng xuất"
                            style="display:inline-flex; align-items:center; gap:4px; padding:4px 9px; border-radius:8px; font-size:11.5px; font-weight:700; text-decoration:none; color:#fca5a5; border:1px solid rgba(244,63,94,0.32); background:rgba(244,63,94,0.10);">
                             <RadzenIcon Icon="logout" style="font-size:13px;" />
                             <span>Thoát</span>
@@ -58,15 +58,15 @@
 
     <RadzenSidebar @bind-Expanded="@_sidebarExpanded" style="width: 248px;">
         <div class="soc-sidebar-scroll">
-            <RadzenPanelMenu>
-                <RadzenPanelMenuItem Text="Giám sát Hạ tầng" Icon="radar" Expanded="@(_activeGroup == "infra")">
+            <RadzenPanelMenu Multiple="true">
+                <RadzenPanelMenuItem Text="Giám sát Hạ tầng" Icon="radar" Expanded="true">
                     <RadzenPanelMenuItem Text="Tổng quan Hạ tầng" Icon="dashboard" Path="/" />
                     <RadzenPanelMenuItem Text="Thiết bị & Dò quét LAN" Icon="devices" Path="/Nodes" />
                     <RadzenPanelMenuItem Text="Switch / Router SNMP v2c" Icon="router" Path="/SnmpMonitor" />
                     <RadzenPanelMenuItem Text="Kết nối & Lưu lượng Thật" Icon="speed" Path="/Traffic" />
                 </RadzenPanelMenuItem>
 
-                <RadzenPanelMenuItem Text="Proxy & An ninh Mạng" Icon="security" Expanded="@(_activeGroup == "security")">
+                <RadzenPanelMenuItem Text="Proxy & An ninh Mạng" Icon="security" Expanded="true">
                     <RadzenPanelMenuItem Text="Kiểm tra Proxy & Cổng LAN" Icon="policy" Path="/SecurityAudit" />
                     <RadzenPanelMenuItem Text="Forward Proxy & Phòng thi" Icon="shield" Path="/ProxyServer" />
                     <RadzenPanelMenuItem Text="Máy trạm Phòng thi (Agent)" Icon="desktop_windows" Path="/LabAgents" />
@@ -76,19 +76,19 @@
                     <RadzenPanelMenuItem Text="Bảo mật Tên miền & Email" Icon="dns" Path="/DomainSecurity" />
                 </RadzenPanelMenuItem>
 
-                <RadzenPanelMenuItem Text="IDS, Syslog & Gói tin" Icon="troubleshoot" Expanded="@(_activeGroup == "ids")">
+                <RadzenPanelMenuItem Text="IDS, Syslog & Gói tin" Icon="troubleshoot" Expanded="true">
                     <RadzenPanelMenuItem Text="Phân tích Log & IDS Chữ ký" Icon="article" Path="/LogIds" />
                     <RadzenPanelMenuItem Text="Trạm Syslog Real-time" Icon="podcasts" Path="/Syslog" />
                     <RadzenPanelMenuItem Text="Phân tích Gói tin (.pcap)" Icon="hub" Path="/PacketAnalyzer" />
                 </RadzenPanelMenuItem>
 
-                <RadzenPanelMenuItem Text="ML, SLA & Chất lượng" Icon="analytics" Expanded="@(_activeGroup == "ml")">
+                <RadzenPanelMenuItem Text="ML, SLA & Chất lượng" Icon="analytics" Expanded="true">
                     <RadzenPanelMenuItem Text="Đánh giá Thực nghiệm AI" Icon="psychology" Path="/AiBenchmark" />
                     <RadzenPanelMenuItem Text="Báo cáo SLA & Uptime" Icon="assessment" Path="/Sla" />
                     <RadzenPanelMenuItem Text="Chất lượng Internet (ISP)" Icon="public" Path="/IspQuality" />
                 </RadzenPanelMenuItem>
 
-                <RadzenPanelMenuItem Text="Vận hành & Cấu hình" Icon="tune" Expanded="@(_activeGroup == "ops")">
+                <RadzenPanelMenuItem Text="Vận hành & Cấu hình" Icon="tune" Expanded="true">
                     <RadzenPanelMenuItem Text="Sự cố & Cảnh báo" Icon="notifications_active" Path="/Incidents" />
                     <RadzenPanelMenuItem Text="Cửa sổ Bảo trì" Icon="schedule" Path="/Maintenance" />
                     <RadzenPanelMenuItem Text="Cài đặt Ngưỡng & Telegram" Icon="settings" Path="/Settings" />

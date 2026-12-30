@@ -326,7 +326,7 @@
 </RadzenCard>
 
 @code {
-    private sealed record HourlyChartRow(string Label, double? LatencyMs, double? DownloadMbps);
+    private sealed record HourlyChartRow(string Label, double LatencyMs, double DownloadMbps);
     private sealed record DnsCompareRow(string Label, double Ms);
 
     private int _selectedDays = 7;
@@ -385,23 +385,10 @@
             SpeedTestUrl = _vm.Settings.SpeedTestUrl
         };
 
-        var sampledHours = _vm.HourlyProfile.Where(h => h.SamplesCount > 0).ToList();
-        if (sampledHours.Count == 0)
-        {
-            _hourlyChartPoints = new List<HourlyChartRow>();
-        }
-        else
-        {
-            var minH = Math.Max(0, sampledHours.Min(h => h.Hour) - 1);
-            var maxH = Math.Min(23, sampledHours.Max(h => h.Hour) + 1);
-            _hourlyChartPoints = _vm.HourlyProfile
-                .Where(h => h.Hour >= minH && h.Hour <= maxH)
-                .Select(h => new HourlyChartRow(
-                    h.Label,
-                    h.SamplesCount > 0 ? (h.AvgLatencyMs ?? 0) : null,
-                    h.SamplesCount > 0 ? (h.AvgDownloadMbps ?? 0) : null))
-                .ToList();
-        }
+        _hourlyChartPoints = _vm.HourlyProfile
+            .Where(h => h.SamplesCount > 0)
+            .Select(h => new HourlyChartRow(h.Label, h.AvgLatencyMs ?? 0, h.AvgDownloadMbps ?? 0))
+            .ToList();
 
         _dnsComparePoints = new List<DnsCompareRow>();
         if (_vm.AvgGoogleDnsMs.HasValue) _dnsComparePoints.Add(new("Google", _vm.AvgGoogleDnsMs.Value));

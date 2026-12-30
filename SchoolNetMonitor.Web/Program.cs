@@ -105,7 +105,8 @@ app.UseAntiforgery();
 
 app.MapHub<MonitoringHub>("/hubs/monitoring");
 app.MapRazorComponents<SchoolNetMonitor.Web.Components.App>()
-    .AddInteractiveServerRenderMode();
+    .AddInteractiveServerRenderMode()
+    .RequireAuthorization();
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");
