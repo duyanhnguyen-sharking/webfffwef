@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -7,9 +8,23 @@ namespace SchoolNetMonitor.Web.Services;
 
 public class SocAuthService
 {
+    public const int MaxFailedLoginAttempts = 5;
+    private static readonly TimeSpan FailureWindow = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(5);
+
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
     private readonly string _filePath;
     private readonly object _fileLock = new();
+    private readonly object _attemptLock = new();
+    private readonly ConcurrentDictionary<string, LoginAttemptTracker> _loginAttempts = new(StringComparer.OrdinalIgnoreCase);
+
+    private sealed class LoginAttemptTracker
+    {
+        public int FailedCount { get; set; }
+        public DateTime FirstFailureUtc { get; set; }
+        public DateTime LastFailureUtc { get; set; }
+        public DateTime? LockedUntilUtc { get; set; }
+    }
 
     public SocAuthService(IWebHostEnvironment env)
     {
@@ -51,6 +66,106 @@ public class SocAuthService
             Encoding.UTF8.GetBytes(account.PasswordHash))
             ? account
             : null;
+    }
+
+    public (bool Allowed, int RetryAfterSeconds, int RemainingAttempts) CheckLoginAllowed(string? clientIp)
+    {
+        var key = NormalizeIpKey(clientIp);
+        var now = DateTime.UtcNow;
+
+        lock (_attemptLock)
+        {
+            PruneStaleAttemptEntriesNoLock(now);
+
+            if (!_loginAttempts.TryGetValue(key, out var state))
+            {
+                return (true, 0, MaxFailedLoginAttempts);
+            }
+
+            if (state.LockedUntilUtc.HasValue)
+            {
+                if (state.LockedUntilUtc.Value > now)
+                {
+                    var retrySec = Math.Max(1, (int)Math.Ceiling((state.LockedUntilUtc.Value - now).TotalSeconds));
+                    return (false, retrySec, 0);
+                }
+
+                _loginAttempts.TryRemove(key, out _);
+                return (true, 0, MaxFailedLoginAttempts);
+            }
+
+            if (now - state.LastFailureUtc > FailureWindow)
+            {
+                _loginAttempts.TryRemove(key, out _);
+                return (true, 0, MaxFailedLoginAttempts);
+            }
+
+            return (true, 0, Math.Max(1, MaxFailedLoginAttempts - state.FailedCount));
+        }
+    }
+
+    public (bool IsNowLocked, int RetryAfterSeconds, int RemainingAttempts) RecordLoginFailure(string? clientIp)
+    {
+        var key = NormalizeIpKey(clientIp);
+        var now = DateTime.UtcNow;
+
+        lock (_attemptLock)
+        {
+            PruneStaleAttemptEntriesNoLock(now);
+
+            var state = _loginAttempts.GetOrAdd(key, _ => new LoginAttemptTracker
+            {
+                FirstFailureUtc = now,
+                LastFailureUtc = now
+            });
+
+            if ((state.LockedUntilUtc.HasValue && state.LockedUntilUtc.Value <= now)
+                || (now - state.LastFailureUtc > FailureWindow))
+            {
+                state.FailedCount = 0;
+                state.FirstFailureUtc = now;
+                state.LockedUntilUtc = null;
+            }
+
+            state.FailedCount++;
+            state.LastFailureUtc = now;
+
+            if (state.FailedCount >= MaxFailedLoginAttempts)
+            {
+                state.LockedUntilUtc = now.Add(LockoutDuration);
+                var retrySec = (int)Math.Ceiling(LockoutDuration.TotalSeconds);
+                return (true, retrySec, 0);
+            }
+
+            return (false, 0, Math.Max(0, MaxFailedLoginAttempts - state.FailedCount));
+        }
+    }
+
+    public void RecordLoginSuccess(string? clientIp)
+    {
+        var key = NormalizeIpKey(clientIp);
+        _loginAttempts.TryRemove(key, out _);
+    }
+
+    private static string NormalizeIpKey(string? clientIp)
+        => string.IsNullOrWhiteSpace(clientIp) ? "unknown" : clientIp.Trim();
+
+    private void PruneStaleAttemptEntriesNoLock(DateTime nowUtc)
+    {
+        if (_loginAttempts.Count < 128)
+        {
+            return;
+        }
+
+        foreach (var kv in _loginAttempts)
+        {
+            var expiredLock = kv.Value.LockedUntilUtc.HasValue && kv.Value.LockedUntilUtc.Value <= nowUtc;
+            var expiredWindow = !kv.Value.LockedUntilUtc.HasValue && (nowUtc - kv.Value.LastFailureUtc > FailureWindow);
+            if (expiredLock || expiredWindow)
+            {
+                _loginAttempts.TryRemove(kv.Key, out _);
+            }
+        }
     }
 
     public (bool Success, string Message) ChangePassword(string username, string newPassword)

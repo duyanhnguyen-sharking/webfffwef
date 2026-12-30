@@ -12,10 +12,12 @@ namespace SchoolNetMonitor.Web.Controllers;
 public class AuthController : Controller
 {
     private readonly SocAuthService _authService;
+    private readonly ILogger<AuthController> _logger;
 
-    public AuthController(SocAuthService authService)
+    public AuthController(SocAuthService authService, ILogger<AuthController> logger)
     {
         _authService = authService;
+        _logger = logger;
     }
 
     /// <summary>
@@ -24,8 +26,16 @@ public class AuthController : Controller
     /// </summary>
     [HttpGet("/Login")]
     [HttpGet("/AccessDenied")]
-    public IActionResult LoginPage([FromQuery] string? returnUrl = "/", [FromQuery] string? ReturnUrl = null, [FromQuery] int error = 0)
+    public IActionResult LoginPage(
+        [FromQuery] string? returnUrl = "/",
+        [FromQuery] string? ReturnUrl = null,
+        [FromQuery] int error = 0,
+        [FromQuery] int retry = 0,
+        [FromQuery] int rem = -1)
     {
+        Response.Headers.CacheControl = "no-store, no-cache, must-revalidate";
+        Response.Headers.Pragma = "no-cache";
+
         var isAccessDenied = HttpContext.Request.Path.StartsWithSegments("/AccessDenied", StringComparison.OrdinalIgnoreCase);
         var safeReturn = NormalizeReturnUrl(!string.IsNullOrWhiteSpace(ReturnUrl) ? ReturnUrl : returnUrl);
 
@@ -34,11 +44,23 @@ public class AuthController : Controller
             return LocalRedirect(safeReturn);
         }
 
+        var clientIp = GetClientIp();
+        var (allowed, activeRetrySeconds, _) = _authService.CheckLoginAllowed(clientIp);
+        if (!allowed)
+        {
+            error = 2;
+            retry = activeRetrySeconds;
+        }
+
         var bannerHtml = isAccessDenied
             ? "<div class='banner warn'><strong>Không đủ quyền hạn:</strong> Tài khoản Giám sát viên (Viewer) chỉ có quyền Xem. Vui lòng đăng nhập tài khoản <strong>admin</strong> để thay đổi cấu hình quản trị.</div>"
-            : error == 1
-                ? "<div class='banner err'>Sai tên đăng nhập hoặc mật khẩu. Vui lòng kiểm tra lại!</div>"
-                : string.Empty;
+            : error == 2
+                ? $"<div class='banner err'><strong>Tạm khóa chống Brute-Force:</strong> IP của bạn đã nhập sai quá {SocAuthService.MaxFailedLoginAttempts} lần liên tiếp. Vui lòng thử lại sau <strong>{FormatRetryDuration(Math.Max(retry, 1))}</strong>.</div>"
+                : error == 1
+                    ? $"<div class='banner err'>Sai tên đăng nhập hoặc mật khẩu.{(rem > 0 ? $" Còn <strong>{rem}</strong> lần thử trước khi tạm khóa 5 phút." : string.Empty)}</div>"
+                    : string.Empty;
+
+        var disabledAttr = !allowed ? "disabled" : string.Empty;
 
         var html = $$"""
             <!DOCTYPE html>
@@ -80,6 +102,7 @@ public class AuthController : Controller
                         background: #0b0f20; color: #fff; font-size: 14px; outline: none; margin-bottom: 14px;
                     }
                     input.inp:focus { border-color: #2dd4bf; box-shadow: 0 0 0 3px rgba(20,184,166,0.18); }
+                    input.inp:disabled { opacity: 0.55; cursor: not-allowed; }
                     .row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; font-size: 12.5px; color: #cbd5e1; }
                     .tag { padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; background: rgba(20,184,166,0.15); border: 1px solid rgba(45,212,191,0.34); color: #5eead4; }
                     button.submit {
@@ -88,16 +111,11 @@ public class AuthController : Controller
                         font-weight: 800; font-size: 14px; cursor: pointer; box-shadow: 0 6px 20px rgba(20,184,166,0.28);
                     }
                     button.submit:hover { filter: brightness(1.07); }
-                    .hint {
-                        margin-top: 18px; padding: 11px 13px; border-radius: 11px;
-                        background: rgba(15,23,42,0.75); border: 1px solid rgba(139,92,246,0.26);
-                        font-size: 12px; line-height: 1.7; color: #cbd5e1;
-                    }
-                    .hint-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 4px; }
-                    code { font-family: Consolas, monospace; color: #7dd3fc; background: rgba(15,23,42,0.9); padding: 1px 5px; border-radius: 4px; }
-                    button.fill {
-                        padding: 2px 9px; border-radius: 6px; border: 1px solid rgba(45,212,191,0.35);
-                        background: rgba(20,184,166,0.16); color: #5eead4; font-size: 11px; font-weight: 700; cursor: pointer;
+                    button.submit:disabled { opacity: 0.5; cursor: not-allowed; filter: none; }
+                    .sec-note {
+                        margin-top: 16px; padding: 10px 12px; border-radius: 10px;
+                        background: rgba(15,23,42,0.70); border: 1px solid rgba(148,163,184,0.18);
+                        font-size: 11.5px; line-height: 1.55; color: #94a3b8;
                     }
                 </style>
             </head>
@@ -114,28 +132,20 @@ public class AuthController : Controller
                     <form method="post" action="/auth/login">
                         <input type="hidden" name="returnUrl" value="{{WebUtility.HtmlEncode(safeReturn)}}" />
                         <label class="lbl" for="u">Tên đăng nhập</label>
-                        <input class="inp" id="u" type="text" name="username" required autocomplete="username" placeholder="admin hoặc viewer" value="admin" />
+                        <input class="inp" id="u" type="text" name="username" required maxlength="64" autocomplete="username" placeholder="Nhập tài khoản quản trị hoặc giám sát" {{disabledAttr}} />
                         <label class="lbl" for="p">Mật khẩu</label>
-                        <input class="inp" id="p" type="password" name="password" required autocomplete="current-password" placeholder="Nhập mật khẩu..." value="Admin@123" />
+                        <input class="inp" id="p" type="password" name="password" required maxlength="128" autocomplete="current-password" placeholder="Nhập mật khẩu..." {{disabledAttr}} />
                         <div class="row">
                             <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
-                                <input type="checkbox" name="rememberMe" value="true" checked />
+                                <input type="checkbox" name="rememberMe" value="true" checked {{disabledAttr}} />
                                 <span>Duy trì phiên trực SOC</span>
                             </label>
-                            <span class="tag">RBAC 2 Vai trò</span>
+                            <span class="tag">RBAC • Anti-BruteForce</span>
                         </div>
-                        <button class="submit" type="submit">Đăng nhập Trung tâm Giám sát</button>
+                        <button class="submit" type="submit" {{disabledAttr}}>Đăng nhập Trung tâm Giám sát</button>
                     </form>
-                    <div class="hint">
-                        <div style="font-weight:700; color:#c4b5fd;">Tài khoản mặc định (Đổi mật khẩu tại /Settings):</div>
-                        <div class="hint-row">
-                            <span>• Quản trị (Toàn quyền): <code>admin</code> / <code>Admin@123</code></span>
-                            <button type="button" class="fill" onclick="document.getElementById('u').value='admin';document.getElementById('p').value='Admin@123';">Chọn Admin</button>
-                        </div>
-                        <div class="hint-row">
-                            <span>• Trực xem / TV Wall: <code>viewer</code> / <code>Viewer@123</code></span>
-                            <button type="button" class="fill" onclick="document.getElementById('u').value='viewer';document.getElementById('p').value='Viewer@123';">Chọn Viewer</button>
-                        </div>
+                    <div class="sec-note">
+                        🔒 Phiên đăng nhập được bảo vệ chống Brute-Force (khóa tạm IP 5 phút sau {{SocAuthService.MaxFailedLoginAttempts}} lần nhập sai liên tiếp). Đổi mật khẩu tại mục <strong>Cấu hình &rarr; Tài khoản SOC</strong>.
                     </div>
                 </div>
             </body>
@@ -153,12 +163,37 @@ public class AuthController : Controller
         [FromForm] bool rememberMe = true,
         [FromForm] string? returnUrl = "/")
     {
+        var safeRet = NormalizeReturnUrl(returnUrl);
+        var clientIp = GetClientIp();
+
+        var (allowed, activeRetrySeconds, _) = _authService.CheckLoginAllowed(clientIp);
+        if (!allowed)
+        {
+            _logger.LogWarning("SOC Auth: Blocked login attempt from locked IP {ClientIp} (retry in {RetrySeconds}s).", clientIp, activeRetrySeconds);
+            return Redirect($"/Login?error=2&retry={activeRetrySeconds}&returnUrl={Uri.EscapeDataString(safeRet)}");
+        }
+
         var account = _authService.ValidateCredentials(username, password);
         if (account == null)
         {
-            var safeRet = NormalizeReturnUrl(returnUrl);
-            return Redirect($"/Login?error=1&returnUrl={Uri.EscapeDataString(safeRet)}");
+            var (isNowLocked, retrySeconds, remaining) = _authService.RecordLoginFailure(clientIp);
+            _logger.LogWarning(
+                "SOC Auth: Failed login for user '{Username}' from IP {ClientIp}. Locked={IsLocked}, Remaining={Remaining}.",
+                (username ?? string.Empty).Trim(),
+                clientIp,
+                isNowLocked,
+                remaining);
+
+            if (isNowLocked)
+            {
+                return Redirect($"/Login?error=2&retry={retrySeconds}&returnUrl={Uri.EscapeDataString(safeRet)}");
+            }
+
+            return Redirect($"/Login?error=1&rem={remaining}&returnUrl={Uri.EscapeDataString(safeRet)}");
         }
+
+        _authService.RecordLoginSuccess(clientIp);
+        _logger.LogInformation("SOC Auth: Successful login for user '{Username}' ({Role}) from IP {ClientIp}.", account.Username, account.Role, clientIp);
 
         var claims = new List<Claim>
         {
@@ -203,5 +238,28 @@ public class AuthController : Controller
         }
 
         return returnUrl;
+    }
+
+    private string GetClientIp()
+    {
+        var remote = HttpContext.Connection.RemoteIpAddress;
+        if (remote == null)
+        {
+            return "unknown";
+        }
+
+        return remote.IsIPv4MappedToIPv6 ? remote.MapToIPv4().ToString() : remote.ToString();
+    }
+
+    private static string FormatRetryDuration(int totalSeconds)
+    {
+        var mins = totalSeconds / 60;
+        var secs = totalSeconds % 60;
+        if (mins <= 0)
+        {
+            return $"{secs} giây";
+        }
+
+        return secs > 0 ? $"{mins} phút {secs} giây" : $"{mins} phút";
     }
 }
