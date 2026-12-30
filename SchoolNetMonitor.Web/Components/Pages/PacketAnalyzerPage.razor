@@ -103,7 +103,7 @@
                     <div class="soc-muted">Định dạng: <strong>@_report.CaptureFormat</strong> • @_report.AnalyzedAtVn • @_report.AnalysisDurationMs ms</div>
                 </div>
                 <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem">
-                    <RadzenButton Text="Xuất CSV Flows" Icon="download" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Secondary" Click="ExportCsvAsync" />
+                    <RadzenButton Text="Xuất Excel Flows" Icon="download" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Secondary" Click="ExportCsvAsync" />
                     <RadzenButton Text="Gửi Telegram" Icon="send" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Info" Click="SendTelegramAsync" />
                 </RadzenStack>
             </RadzenStack>
@@ -290,8 +290,8 @@
     {
         if (_report == null) return;
         var bytes = PcapService.BuildCsvReportBytes(_report);
-        var name = $"schoolnet-pcap-flows-{VietnamTimeHelper.Format(DateTime.UtcNow, "yyyyMMdd-HHmmss")}.csv";
-        await Js.InvokeVoidAsync("schoolNetHelpers.downloadBytes", name, "text/csv;charset=utf-8", Convert.ToBase64String(bytes));
+        var name = $"schoolnet-pcap-flows-{VietnamTimeHelper.Format(DateTime.UtcNow, "yyyyMMdd-HHmmss")}.xlsx";
+        await Js.InvokeVoidAsync("schoolNetHelpers.downloadBytes", name, ExcelExportHelper.XlsxContentType, Convert.ToBase64String(bytes));
     }
 
     private async Task SendTelegramAsync()

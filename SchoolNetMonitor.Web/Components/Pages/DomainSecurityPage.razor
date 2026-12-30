@@ -60,7 +60,7 @@
                 <div class="soc-muted">@_report.AuditedAtVn (VN) • Thời gian: <strong>@_report.DurationMs ms</strong></div>
             </div>
             <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem">
-                <RadzenButton Text="Xuất CSV" Icon="download" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Secondary" Click="ExportCsvAsync" />
+                <RadzenButton Text="Xuất Excel" Icon="download" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Secondary" Click="ExportCsvAsync" />
                 <RadzenButton Text="Gửi Telegram" Icon="send" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Info" Click="SendReportTelegramAsync" />
             </RadzenStack>
         </RadzenStack>
@@ -263,8 +263,8 @@
     {
         if (_report == null) return;
         var bytes = DomainService.BuildCsvBytes(_report);
-        var name = $"schoolnet-domain-audit-{_report.Domain.Replace('.', '-')}-{VietnamTimeHelper.Format(DateTime.UtcNow, "yyyyMMdd-HHmmss")}.csv";
-        await Js.InvokeVoidAsync("schoolNetHelpers.downloadBytes", name, "text/csv;charset=utf-8", Convert.ToBase64String(bytes));
+        var name = $"schoolnet-domain-audit-{_report.Domain.Replace('.', '-')}-{VietnamTimeHelper.Format(DateTime.UtcNow, "yyyyMMdd-HHmmss")}.xlsx";
+        await Js.InvokeVoidAsync("schoolNetHelpers.downloadBytes", name, ExcelExportHelper.XlsxContentType, Convert.ToBase64String(bytes));
     }
 
     private async Task SendReportTelegramAsync()

@@ -21,7 +21,7 @@
     <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem" Wrap="FlexWrap.Wrap">
         <RadzenButton Text="Làm mới dữ liệu thật" Icon="refresh" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small"
                       IsBusy="_loadingLive" Click="RefreshLiveAsync" />
-        <RadzenButton Text="Xuất CSV Hạ tầng thật" Icon="download" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
+        <RadzenButton Text="Xuất Excel Hạ tầng thật" Icon="download" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Small"
                       Click="ExportLiveCsvAsync" />
     </RadzenStack>
 </RadzenStack>
@@ -190,7 +190,7 @@
                                 Thời gian tổng: <strong>@_datasetReport.TotalDurationMs ms</strong> (@_datasetReport.AnalyzedAtVn)
                             </div>
                         </div>
-                        <RadzenButton Text="Xuất CSV Bảng điểm AI" Icon="download" ButtonStyle="ButtonStyle.Success" Size="ButtonSize.Small"
+                        <RadzenButton Text="Xuất Excel Bảng điểm AI" Icon="download" ButtonStyle="ButtonStyle.Success" Size="ButtonSize.Small"
                                       Click="ExportDatasetCsvAsync" />
                     </RadzenStack>
 
@@ -445,15 +445,15 @@
     private async Task ExportLiveCsvAsync()
     {
         var bytes = BenchmarkService.BuildLiveReportCsvBytes(_live);
-        var fileName = $"schoolnet-infra-eval-{DateTime.UtcNow:yyyyMMdd-HHmmss}.csv";
-        await Js.InvokeVoidAsync("schoolNetHelpers.downloadBytes", fileName, "text/csv;charset=utf-8", Convert.ToBase64String(bytes));
+        var fileName = $"schoolnet-infra-eval-{DateTime.UtcNow:yyyyMMdd-HHmmss}.xlsx";
+        await Js.InvokeVoidAsync("schoolNetHelpers.downloadBytes", fileName, ExcelExportHelper.XlsxContentType, Convert.ToBase64String(bytes));
     }
 
     private async Task ExportDatasetCsvAsync()
     {
         if (_datasetReport == null) return;
         var bytes = BenchmarkService.BuildDatasetReportCsvBytes(_datasetReport);
-        var fileName = $"schoolnet-ml-benchmark-{DateTime.UtcNow:yyyyMMdd-HHmmss}.csv";
-        await Js.InvokeVoidAsync("schoolNetHelpers.downloadBytes", fileName, "text/csv;charset=utf-8", Convert.ToBase64String(bytes));
+        var fileName = $"schoolnet-ml-benchmark-{DateTime.UtcNow:yyyyMMdd-HHmmss}.xlsx";
+        await Js.InvokeVoidAsync("schoolNetHelpers.downloadBytes", fileName, ExcelExportHelper.XlsxContentType, Convert.ToBase64String(bytes));
     }
 }

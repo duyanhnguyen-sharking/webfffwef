@@ -387,31 +387,29 @@ public class SchoolNetProxyService : IDisposable
     public byte[] BuildCsvBytes()
     {
         var snap = GetRuntimeSnapshot();
-        var sb = new StringBuilder();
-        sb.AppendLine("Timestamp_VN,ClientIP,Method,Host,Port,Action,SquidTag,StatusCode,Bytes,ElapsedMs,TargetUrl,Reason");
-        foreach (var r in snap.RecentRequests)
+        var headers = new[]
         {
-            sb.AppendLine(string.Join(",",
-                CsvCell(r.TimestampVn),
-                CsvCell(r.ClientIp),
-                CsvCell(r.Method),
-                CsvCell(r.Host),
-                CsvCell(r.Port.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(r.Action),
-                CsvCell(r.SquidTag),
-                CsvCell(r.StatusCode.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(r.BytesTransferred.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(r.ElapsedMs.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(r.TargetUrl),
-                CsvCell(r.RuleReason)));
-        }
+            "Thời gian (VN)", "IP Máy trạm", "Method", "Host", "Cổng", "Hành động",
+            "Nhãn Squid", "HTTP Status", "Dữ liệu (Bytes)", "Xử lý (ms)", "URL Đích", "Lý do chặn"
+        };
 
-        var preamble = Encoding.UTF8.GetPreamble();
-        var body = Encoding.UTF8.GetBytes(sb.ToString());
-        var bytes = new byte[preamble.Length + body.Length];
-        Buffer.BlockCopy(preamble, 0, bytes, 0, preamble.Length);
-        Buffer.BlockCopy(body, 0, bytes, preamble.Length, body.Length);
-        return bytes;
+        var rows = snap.RecentRequests.Select(r => (IReadOnlyList<string?>)new[]
+        {
+            r.TimestampVn,
+            r.ClientIp,
+            r.Method,
+            r.Host,
+            r.Port.ToString(CultureInfo.InvariantCulture),
+            r.Action,
+            r.SquidTag,
+            r.StatusCode.ToString(CultureInfo.InvariantCulture),
+            r.BytesTransferred.ToString(CultureInfo.InvariantCulture),
+            r.ElapsedMs.ToString(CultureInfo.InvariantCulture),
+            r.TargetUrl,
+            r.RuleReason
+        }).ToList();
+
+        return ExcelExportHelper.BuildXlsxBytes("Proxy_Access_Log", headers, rows);
     }
 
     private async Task AcceptLoopAsync(TcpListener listener, CancellationToken ct)

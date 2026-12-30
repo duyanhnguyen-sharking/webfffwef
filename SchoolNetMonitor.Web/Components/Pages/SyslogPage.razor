@@ -160,7 +160,7 @@
             </RadzenStack>
         </RadzenStack>
         <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem">
-            <RadzenButton Text="Xuất CSV" Icon="download" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Info" Click="ExportCsvAsync" />
+            <RadzenButton Text="Xuất Excel" Icon="download" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Info" Click="ExportCsvAsync" />
             <RadzenButton Text="Xóa lịch sử" Icon="delete" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Danger" Click="ClearAllAsync" />
         </RadzenStack>
     </RadzenStack>
@@ -274,8 +274,8 @@
     private async Task ExportCsvAsync()
     {
         var bytes = SyslogService.BuildCsvBytes(_events);
-        var name = $"schoolnet-syslog-{VietnamTimeHelper.Format(DateTime.UtcNow, "yyyyMMdd-HHmmss")}.csv";
-        await Js.InvokeVoidAsync("schoolNetHelpers.downloadBytes", name, "text/csv;charset=utf-8", Convert.ToBase64String(bytes));
+        var name = $"schoolnet-syslog-{VietnamTimeHelper.Format(DateTime.UtcNow, "yyyyMMdd-HHmmss")}.xlsx";
+        await Js.InvokeVoidAsync("schoolNetHelpers.downloadBytes", name, ExcelExportHelper.XlsxContentType, Convert.ToBase64String(bytes));
     }
 
     private static BadgeStyle SevBadge(int c) => c <= 3 ? BadgeStyle.Danger : c == 4 ? BadgeStyle.Warning : c <= 6 ? BadgeStyle.Success : BadgeStyle.Light;

@@ -207,44 +207,48 @@ public class DomainSecurityService
 
     public byte[] BuildCsvBytes(DomainSecurityReport report)
     {
-        var sb = new StringBuilder();
-        sb.AppendLine("Section,Item,Status,Score,Detail,Recommendation");
-        sb.AppendLine(string.Join(",",
-            CsvCell("SUMMARY"),
-            CsvCell(report.Domain),
-            CsvCell($"Grade {report.Grade}"),
-            CsvCell($"{report.OverallScore}/100"),
-            CsvCell(report.OverallVerdict),
-            CsvCell(report.AuditedAtVn)));
+        var headers = new[] { "Phân mục", "Hạng mục kiểm tra", "Kết quả", "Điểm / Độ trễ", "Chi tiết & Bản ghi", "Khuyến nghị" };
+        var rows = new List<IReadOnlyList<string?>>
+        {
+            new[]
+            {
+                "TỔNG HỢP",
+                report.Domain,
+                $"Hạng {report.Grade}",
+                $"{report.OverallScore}/100",
+                report.OverallVerdict,
+                $"Kiểm toán lúc {report.AuditedAtVn}"
+            }
+        };
 
         foreach (var c in report.Checks)
         {
-            sb.AppendLine(string.Join(",",
-                CsvCell("SECURITY_CHECK"),
-                CsvCell($"{c.Code} - {c.Name}"),
-                CsvCell(c.Status),
-                CsvCell($"{c.ScoreAwarded}/{c.MaxScore}"),
-                CsvCell($"{c.Analysis} | Raw: {c.RawRecord}"),
-                CsvCell(c.Recommendation)));
+            var detail = string.IsNullOrWhiteSpace(c.RawRecord) ? c.Analysis : $"{c.Analysis} | Bản ghi: {c.RawRecord}";
+            rows.Add(new[]
+            {
+                "TIÊU CHÍ BẢO MẬT",
+                $"{c.Code} - {c.Name}",
+                c.Status,
+                $"{c.ScoreAwarded}/{c.MaxScore}",
+                detail,
+                c.Recommendation
+            });
         }
 
         foreach (var r in report.ResolverComparisons)
         {
-            sb.AppendLine(string.Join(",",
-                CsvCell("DNS_RESOLVER"),
-                CsvCell(r.Label),
-                CsvCell(r.Success ? r.RCodeName : "ERROR"),
-                CsvCell($"{r.LatencyMs} ms"),
-                CsvCell($"A=[{string.Join("; ", r.ARecords)}] AAAA=[{string.Join("; ", r.AaaaRecords)}]"),
-                CsvCell(r.ErrorMessage)));
+            rows.Add(new[]
+            {
+                "ĐỐI CHIẾU DNS",
+                r.Label,
+                r.Success ? r.RCodeName : "ERROR",
+                $"{r.LatencyMs} ms",
+                $"A=[{string.Join("; ", r.ARecords)}] AAAA=[{string.Join("; ", r.AaaaRecords)}]",
+                r.ErrorMessage
+            });
         }
 
-        var preamble = Encoding.UTF8.GetPreamble();
-        var body = Encoding.UTF8.GetBytes(sb.ToString());
-        var result = new byte[preamble.Length + body.Length];
-        Buffer.BlockCopy(preamble, 0, result, 0, preamble.Length);
-        Buffer.BlockCopy(body, 0, result, preamble.Length, body.Length);
-        return result;
+        return ExcelExportHelper.BuildXlsxBytes("Domain_Audit", headers, rows);
     }
 
     private static DomainSecurityCheckItem EvaluateSpf(DnsQueryResult txtRes, bool networkOk)

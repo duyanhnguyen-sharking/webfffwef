@@ -95,7 +95,7 @@
                     <div class="soc-muted">Tệp Squid log: <code>@_rt.SquidLogPath</code></div>
                     <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem">
                         <RadzenButton Text="Làm mới" Icon="refresh" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Secondary" Click="Reload" />
-                        <RadzenButton Text="Xuất CSV" Icon="download" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Info" Click="ExportCsvAsync" />
+                        <RadzenButton Text="Xuất Excel" Icon="download" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Info" Click="ExportCsvAsync" />
                         <RadzenButton Text="Xóa Nhật ký" Icon="delete" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Danger" Click="ClearLogsAsync" />
                     </RadzenStack>
                 </RadzenStack>
@@ -417,8 +417,8 @@
     private async Task ExportCsvAsync()
     {
         var bytes = ProxyService.BuildCsvBytes();
-        var name = $"schoolnet-proxy-log-{VietnamTimeHelper.Format(DateTime.UtcNow, "yyyyMMdd-HHmmss")}.csv";
-        await Js.InvokeVoidAsync("schoolNetHelpers.downloadBytes", name, "text/csv;charset=utf-8", Convert.ToBase64String(bytes));
+        var name = $"schoolnet-proxy-log-{VietnamTimeHelper.Format(DateTime.UtcNow, "yyyyMMdd-HHmmss")}.xlsx";
+        await Js.InvokeVoidAsync("schoolNetHelpers.downloadBytes", name, ExcelExportHelper.XlsxContentType, Convert.ToBase64String(bytes));
     }
 
     private static string FormatBytes(long b) => b >= 1024L * 1024L ? $"{b / (1024.0 * 1024.0):0.00} MB" : b >= 1024L ? $"{b / 1024.0:0.0} KB" : $"{b} B";

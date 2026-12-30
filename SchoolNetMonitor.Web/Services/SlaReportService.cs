@@ -236,47 +236,51 @@ public class SlaReportService
 
     public byte[] BuildCsvBytes(SlaReportViewModel report)
     {
-        var sb = new StringBuilder();
-        sb.AppendLine("Section,DateOrNode,Zone,TotalChecks,FailedChecks,UptimePct,AvgLatencyMs,MaxLatencyMs,Incidents,MttrMinutes,SlaGrade");
+        var headers = new[]
+        {
+            "Phân mục", "Ngày / Thiết bị", "Khu vực", "Tổng lượt đo", "Lượt lỗi",
+            "Uptime (%)", "Ping TB (ms)", "Ping Max (ms)", "Số sự cố", "MTTR (Phút)", "Đánh giá SLA"
+        };
+
+        var rows = new List<IReadOnlyList<string?>>();
 
         foreach (var d in report.DailyTrend.Where(x => x.TotalChecks > 0 || x.IncidentsCount > 0))
         {
-            sb.AppendLine(string.Join(",",
-                CsvCell("DAILY"),
-                CsvCell(d.DateVn),
-                CsvCell("Toàn mạng"),
-                CsvCell(d.TotalChecks.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(d.FailedChecks.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(d.UptimePercent.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(d.AvgLatencyMs.ToString(CultureInfo.InvariantCulture)),
-                CsvCell("-"),
-                CsvCell(d.IncidentsCount.ToString(CultureInfo.InvariantCulture)),
-                CsvCell("-"),
-                CsvCell("-")));
+            rows.Add(new[]
+            {
+                "THEO NGÀY",
+                d.DateVn,
+                "Toàn mạng",
+                d.TotalChecks.ToString(CultureInfo.InvariantCulture),
+                d.FailedChecks.ToString(CultureInfo.InvariantCulture),
+                d.UptimePercent.ToString(CultureInfo.InvariantCulture),
+                d.AvgLatencyMs.ToString(CultureInfo.InvariantCulture),
+                "-",
+                d.IncidentsCount.ToString(CultureInfo.InvariantCulture),
+                "-",
+                "-"
+            });
         }
 
         foreach (var n in report.NodeSummaries)
         {
-            sb.AppendLine(string.Join(",",
-                CsvCell("NODE"),
-                CsvCell(n.NodeName),
-                CsvCell(n.ZoneName),
-                CsvCell(n.TotalChecks.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(n.FailedChecks.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(n.UptimePercent.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(n.AvgLatencyMs.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(n.MaxLatencyMs.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(n.IncidentsCount.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(n.MttrMinutes.HasValue ? n.MttrMinutes.Value.ToString(CultureInfo.InvariantCulture) : "-"),
-                CsvCell(n.SlaGrade)));
+            rows.Add(new[]
+            {
+                "THIẾT BỊ",
+                n.NodeName,
+                n.ZoneName,
+                n.TotalChecks.ToString(CultureInfo.InvariantCulture),
+                n.FailedChecks.ToString(CultureInfo.InvariantCulture),
+                n.UptimePercent.ToString(CultureInfo.InvariantCulture),
+                n.AvgLatencyMs.ToString(CultureInfo.InvariantCulture),
+                n.MaxLatencyMs.ToString(CultureInfo.InvariantCulture),
+                n.IncidentsCount.ToString(CultureInfo.InvariantCulture),
+                n.MttrMinutes.HasValue ? n.MttrMinutes.Value.ToString(CultureInfo.InvariantCulture) : "-",
+                n.SlaGrade
+            });
         }
 
-        var preamble = Encoding.UTF8.GetPreamble();
-        var body = Encoding.UTF8.GetBytes(sb.ToString());
-        var result = new byte[preamble.Length + body.Length];
-        Buffer.BlockCopy(preamble, 0, result, 0, preamble.Length);
-        Buffer.BlockCopy(body, 0, result, preamble.Length, body.Length);
-        return result;
+        return ExcelExportHelper.BuildXlsxBytes("SLA_Report", headers, rows);
     }
 
     private static string ClassifySlaGrade(double uptimePct, int checks)

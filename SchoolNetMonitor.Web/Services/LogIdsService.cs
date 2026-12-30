@@ -419,33 +419,29 @@ public class LogIdsService
 
     public byte[] BuildCsvReportBytes(LogIdsAnalysisReport report)
     {
-        var sb = new StringBuilder();
-        sb.AppendLine("Line,Timestamp,Format,SourceIp,Method,StatusCode,TargetUrl,RuleId,RuleName,Severity,Evidence,Recommendation");
-
-        foreach (var f in report.Findings)
+        var headers = new[]
         {
-            sb.AppendLine(string.Join(",",
-                CsvCell(f.LineNumber.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(f.TimestampText),
-                CsvCell(f.LogFormat),
-                CsvCell(f.SourceIp),
-                CsvCell(f.Method),
-                CsvCell(f.StatusCode?.ToString(CultureInfo.InvariantCulture) ?? "-"),
-                CsvCell(f.TargetUrl),
-                CsvCell(f.RuleId),
-                CsvCell(f.RuleName),
-                CsvCell(f.Severity),
-                CsvCell(f.Evidence),
-                CsvCell(f.Recommendation)));
-        }
+            "Dòng", "Thời gian", "Định dạng Log", "IP Nguồn", "Method", "HTTP Status",
+            "URL / Đích", "Mã luật IDS", "Tên mối đe dọa", "Mức độ", "Bằng chứng", "Khuyến nghị xử lý"
+        };
 
-        // UTF-8 with BOM so Excel displays Vietnamese characters cleanly.
-        var preamble = Encoding.UTF8.GetPreamble();
-        var body = Encoding.UTF8.GetBytes(sb.ToString());
-        var result = new byte[preamble.Length + body.Length];
-        Buffer.BlockCopy(preamble, 0, result, 0, preamble.Length);
-        Buffer.BlockCopy(body, 0, result, preamble.Length, body.Length);
-        return result;
+        var rows = report.Findings.Select(f => (IReadOnlyList<string?>)new[]
+        {
+            f.LineNumber.ToString(CultureInfo.InvariantCulture),
+            f.TimestampText,
+            f.LogFormat,
+            f.SourceIp,
+            f.Method,
+            f.StatusCode?.ToString(CultureInfo.InvariantCulture) ?? "-",
+            f.TargetUrl,
+            f.RuleId,
+            f.RuleName,
+            f.Severity,
+            f.Evidence,
+            f.Recommendation
+        }).ToList();
+
+        return ExcelExportHelper.BuildXlsxBytes("IDS_Findings", headers, rows);
     }
 
     private async Task<LogIdsAnalysisReport> AnalyzeStreamAsync(Stream stream, string sourceLabel, CancellationToken ct)

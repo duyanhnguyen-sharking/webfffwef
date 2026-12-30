@@ -256,41 +256,45 @@ public class PacketAnalyzerService
 
     public byte[] BuildCsvReportBytes(PacketAnalysisReport report)
     {
-        var sb = new StringBuilder();
-        sb.AppendLine("Type,SeverityOrProto,Source,Destination,DomainOrSni,PacketCountOrEvidence,Recommendation");
+        var headers = new[]
+        {
+            "Loại bản ghi", "Mức độ / Giao thức", "Nguồn (IP:Port)", "Đích (IP:Port)",
+            "Tên miền / SNI / Cảnh báo", "Số gói & Bằng chứng", "Khuyến nghị / Cờ TCP"
+        };
+
+        var rows = new List<IReadOnlyList<string?>>();
 
         foreach (var f in report.Findings)
         {
-            sb.AppendLine(string.Join(",",
-                CsvCell($"ALERT:{f.RuleId}"),
-                CsvCell(f.Severity),
-                CsvCell(f.SourceIp),
-                CsvCell(f.TargetInfo),
-                CsvCell(f.Title),
-                CsvCell(f.Evidence),
-                CsvCell(f.Recommendation)));
+            rows.Add(new[]
+            {
+                $"ALERT:{f.RuleId}",
+                f.Severity,
+                f.SourceIp,
+                f.TargetInfo,
+                f.Title,
+                f.Evidence,
+                f.Recommendation
+            });
         }
 
         foreach (var flow in report.TopFlows)
         {
             var src = flow.SrcPort.HasValue ? $"{flow.SrcIp}:{flow.SrcPort}" : flow.SrcIp;
             var dst = flow.DstPort.HasValue ? $"{flow.DstIp}:{flow.DstPort}" : flow.DstIp;
-            sb.AppendLine(string.Join(",",
-                CsvCell("FLOW"),
-                CsvCell(string.IsNullOrEmpty(flow.AppProtocol) ? flow.Protocol : $"{flow.Protocol}/{flow.AppProtocol}"),
-                CsvCell(src),
-                CsvCell(dst),
-                CsvCell(flow.DomainOrSni),
-                CsvCell($"{flow.PacketCount} pkts / {flow.TotalBytes} bytes"),
-                CsvCell(flow.FlagsObserved)));
+            rows.Add(new[]
+            {
+                "FLOW",
+                string.IsNullOrEmpty(flow.AppProtocol) ? flow.Protocol : $"{flow.Protocol}/{flow.AppProtocol}",
+                src,
+                dst,
+                flow.DomainOrSni,
+                $"{flow.PacketCount} pkts / {flow.TotalBytes} bytes",
+                flow.FlagsObserved
+            });
         }
 
-        var preamble = Encoding.UTF8.GetPreamble();
-        var body = Encoding.UTF8.GetBytes(sb.ToString());
-        var result = new byte[preamble.Length + body.Length];
-        Buffer.BlockCopy(preamble, 0, result, 0, preamble.Length);
-        Buffer.BlockCopy(body, 0, result, preamble.Length, body.Length);
-        return result;
+        return ExcelExportHelper.BuildXlsxBytes("PCAP_Flows", headers, rows);
     }
 
     private async Task<PacketAnalysisReport> AnalyzeStreamAsync(Stream stream, string sourceLabel, CancellationToken ct)

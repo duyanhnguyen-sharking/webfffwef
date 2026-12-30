@@ -1,9 +1,11 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SchoolNetMonitor.Web.Data;
 using SchoolNetMonitor.Web.Services;
 
 namespace SchoolNetMonitor.Web.Controllers;
 
+[Authorize]
 public class SlaController : Controller
 {
     private readonly AppDbContext _db;
@@ -20,7 +22,7 @@ public class SlaController : Controller
     {
         var model = await _slaService.BuildReportAsync(_db, days, ct);
         var bytes = _slaService.BuildCsvBytes(model);
-        var fileName = $"schoolnet-sla-{model.SelectedDays}d-{DateTime.UtcNow:yyyyMMdd-HHmmss}.csv";
-        return File(bytes, "text/csv; charset=utf-8", fileName);
+        var fileName = $"schoolnet-sla-{model.SelectedDays}d-{DateTime.UtcNow:yyyyMMdd-HHmmss}.xlsx";
+        return File(bytes, ExcelExportHelper.XlsxContentType, fileName);
     }
 }

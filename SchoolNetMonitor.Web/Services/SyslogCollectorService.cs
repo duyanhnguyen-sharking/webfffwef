@@ -322,31 +322,29 @@ public class SyslogCollectorService : IDisposable
 
     public byte[] BuildCsvBytes(List<SyslogEvent> events)
     {
-        var sb = new StringBuilder();
-        sb.AppendLine("Id,ReceivedAt_VN,SourceIp,Hostname,AppName,Format,Facility,SeverityCode,SeverityName,IdsRuleId,IdsAlertTitle,Message");
-        foreach (var e in events)
+        var headers = new[]
         {
-            sb.AppendLine(string.Join(",",
-                CsvCell(e.Id.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(e.ReceivedAtVn),
-                CsvCell(e.SourceIp),
-                CsvCell(e.Hostname),
-                CsvCell(e.AppName),
-                CsvCell(e.Format),
-                CsvCell(e.FacilityName),
-                CsvCell(e.SeverityCode.ToString(CultureInfo.InvariantCulture)),
-                CsvCell(e.SeverityName),
-                CsvCell(e.IdsRuleId),
-                CsvCell(e.IdsAlertTitle),
-                CsvCell(e.Message)));
-        }
+            "ID", "Thời gian nhận (VN)", "IP Nguồn", "Hostname", "Ứng dụng", "Định dạng",
+            "Facility", "Mã mức độ", "Mức độ", "Mã luật IDS", "Cảnh báo IDS", "Nội dung thông điệp"
+        };
 
-        var preamble = Encoding.UTF8.GetPreamble();
-        var body = Encoding.UTF8.GetBytes(sb.ToString());
-        var result = new byte[preamble.Length + body.Length];
-        Buffer.BlockCopy(preamble, 0, result, 0, preamble.Length);
-        Buffer.BlockCopy(body, 0, result, preamble.Length, body.Length);
-        return result;
+        var rows = events.Select(e => (IReadOnlyList<string?>)new[]
+        {
+            e.Id.ToString(CultureInfo.InvariantCulture),
+            e.ReceivedAtVn,
+            e.SourceIp,
+            e.Hostname,
+            e.AppName,
+            e.Format,
+            e.FacilityName,
+            e.SeverityCode.ToString(CultureInfo.InvariantCulture),
+            e.SeverityName,
+            e.IdsRuleId,
+            e.IdsAlertTitle,
+            e.Message
+        }).ToList();
+
+        return ExcelExportHelper.BuildXlsxBytes("Syslog_Events", headers, rows);
     }
 
     private async Task ReceiveLoopAsync(UdpClient udp, CancellationToken ct)
