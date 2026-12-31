@@ -44,7 +44,7 @@
                             <span>@auth.User.Identity?.Name (@(isAdmin ? "Admin" : "Viewer"))</span>
                         </span>
                         <a href="/auth/logout" data-enhance-nav="false" title="Đăng xuất"
-                           style="display:inline-flex; align-items:center; gap:4px; padding:4px 9px; border-radius:8px; font-size:11.5px; font-weight:700; text-decoration:none; color:#fca5a5; border:1px solid rgba(244,63,94,0.32); background:rgba(244,63,94,0.10);">
+                           style="display:inline-flex; align-items:center; gap:4px; padding:4px 9px; border-radius:8px; font-size:11.5px; font-weight:700; text-decoration:none; color:#b91c1c; border:1px solid #fecaca; background:#fef2f2;">
                             <RadzenIcon Icon="logout" style="font-size:13px;" />
                             <span>Thoát</span>
                         </a>
@@ -105,8 +105,8 @@
                 <RadzenIcon Icon="verified_user" style="font-size:18px;" />
             </span>
             <div style="min-width:0; flex:1;">
-                <div style="font-size:12.5px; font-weight:800; color:#ffffff; line-height:1.2;">SOC • .NET 8 Radzen</div>
-                <div style="font-size:11px; color:#5eead4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                <div style="font-size:12.5px; font-weight:800; color:var(--soc-text-strong); line-height:1.2;">SOC • .NET 8 Radzen</div>
+                <div style="font-size:11px; color:var(--soc-teal); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                     @(_openAlerts > 0 ? $"Đang mở {_openAlerts} sự cố • Rủi ro {_riskScore}/100" : $"Bảo mật tốt • Rủi ro {_riskScore}/100")
                 </div>
             </div>

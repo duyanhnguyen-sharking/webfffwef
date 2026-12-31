@@ -81,61 +81,62 @@ public class AuthController : Controller
                     * { box-sizing: border-box; font-family: "Plus Jakarta Sans", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif; }
                     body {
                         margin: 0; min-height: 100vh; display: flex; flex-direction: column; justify-content: space-between;
-                        padding: 24px 28px; color: #f4f4f5; background-color: #09090b;
-                        background-image: radial-gradient(ellipse 680px 300px at 50% 0%, rgba(52,211,153,0.13), transparent 72%);
+                        padding: 24px 28px; color: #111827; background-color: #fafafa;
                         -webkit-font-smoothing: antialiased;
                     }
                     .topbar {
                         width: 100%; max-width: 1080px; margin: 0 auto;
                         display: flex; align-items: center; justify-content: space-between; gap: 12px;
                     }
-                    .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: #ffffff; }
+                    .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: #111827; }
                     .brand-name { font-size: 15px; font-weight: 700; letter-spacing: -0.015em; }
                     .ver-pill {
-                        font-size: 11.5px; font-weight: 600; color: #a1a1aa; padding: 4px 11px;
-                        border-radius: 999px; background: #18181b; border: 1px solid #27272a;
+                        font-size: 11.5px; font-weight: 600; color: #4b5563; padding: 4px 11px;
+                        border-radius: 999px; background: #ffffff; border: 1px solid #e5e7eb;
                     }
                     .stage {
-                        width: 100%; max-width: 380px; margin: auto; padding: 28px 0;
+                        width: 100%; max-width: 400px; margin: auto; padding: 30px 28px;
+                        background: #ffffff; border: 1px solid #e5e7eb; border-radius: 14px;
+                        box-shadow: 0 2px 10px rgba(17, 24, 39, 0.04);
                     }
-                    .head { text-align: center; margin-bottom: 24px; }
-                    .head-logo { display: inline-flex; margin-bottom: 14px; filter: drop-shadow(0 8px 22px rgba(16,185,129,0.18)); }
-                    .title { font-size: 24px; font-weight: 700; color: #ffffff; letter-spacing: -0.025em; margin: 0; }
-                    .sub { font-size: 13px; color: #a1a1aa; margin-top: 6px; line-height: 1.5; }
+                    .head { text-align: center; margin-bottom: 22px; }
+                    .head-logo { display: inline-flex; margin-bottom: 12px; }
+                    .title { font-size: 22px; font-weight: 700; color: #111827; letter-spacing: -0.025em; margin: 0; }
+                    .sub { font-size: 13px; color: #6b7280; margin-top: 6px; line-height: 1.5; }
                     .banner {
-                        padding: 11px 13px; border-radius: 10px; font-size: 12.5px; line-height: 1.55; margin-bottom: 16px;
+                        padding: 11px 13px; border-radius: 9px; font-size: 12.5px; line-height: 1.55; margin-bottom: 16px;
                     }
-                    .banner.err { background: rgba(244,63,94,0.12); border: 1px solid rgba(244,63,94,0.38); color: #fecdd3; }
-                    .banner.warn { background: rgba(249,115,22,0.12); border: 1px solid rgba(249,115,22,0.38); color: #fed7aa; }
+                    .banner.err { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+                    .banner.warn { background: #fefce8; border: 1px solid #fde68a; color: #854d0e; }
                     .field { margin-bottom: 14px; }
-                    label.lbl { display: block; font-size: 12.5px; font-weight: 500; color: #d4d4d8; margin-bottom: 6px; }
+                    label.lbl { display: block; font-size: 12.5px; font-weight: 600; color: #374151; margin-bottom: 6px; }
                     input.inp {
-                        width: 100%; padding: 10px 13px; border-radius: 9px; border: 1px solid #27272a;
-                        background: rgba(24,24,27,0.92); color: #ffffff; font-size: 13.5px; outline: none;
+                        width: 100%; padding: 10px 13px; border-radius: 8px; border: 1px solid #d1d5db;
+                        background: #ffffff; color: #111827; font-size: 13.5px; outline: none;
                         transition: border-color 0.15s ease, box-shadow 0.15s ease;
                     }
-                    input.inp::placeholder { color: #71717a; }
-                    input.inp:focus { border-color: #34d399; box-shadow: 0 0 0 3px rgba(52,211,153,0.16); }
-                    input.inp:disabled { opacity: 0.5; cursor: not-allowed; }
+                    input.inp::placeholder { color: #9ca3af; }
+                    input.inp:focus { border-color: #111827; box-shadow: 0 0 0 3px rgba(17, 24, 39, 0.08); }
+                    input.inp:disabled { opacity: 0.55; cursor: not-allowed; background: #f3f4f6; }
                     .row {
                         display: flex; align-items: center; justify-content: space-between; gap: 8px;
-                        margin: 4px 0 18px; font-size: 12.5px; color: #a1a1aa;
+                        margin: 4px 0 18px; font-size: 12.5px; color: #4b5563;
                     }
                     .chk { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; user-select: none; }
-                    .chk input { accent-color: #34d399; width: 14px; height: 14px; cursor: pointer; }
-                    .role-tag { color: #34d399; font-weight: 600; font-size: 12px; }
+                    .chk input { accent-color: #111827; width: 14px; height: 14px; cursor: pointer; }
+                    .role-tag { color: #15803d; font-weight: 600; font-size: 12px; }
                     button.submit {
-                        width: 100%; padding: 11px 16px; border-radius: 9px; border: 1px solid #ffffff;
-                        background: #ffffff; color: #09090b; font-weight: 600; font-size: 13.5px; cursor: pointer;
+                        width: 100%; padding: 11px 16px; border-radius: 8px; border: 1px solid #111827;
+                        background: #111827; color: #ffffff; font-weight: 600; font-size: 13.5px; cursor: pointer;
                         transition: background-color 0.15s ease, transform 0.08s ease;
                     }
-                    button.submit:hover { background: #e4e4e7; border-color: #e4e4e7; }
+                    button.submit:hover { background: #1f2937; border-color: #1f2937; }
                     button.submit:active { transform: translateY(1px); }
                     button.submit:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
                     .footer {
-                        text-align: center; font-size: 12px; color: #71717a; line-height: 1.6;
+                        text-align: center; font-size: 12px; color: #6b7280; line-height: 1.6;
                     }
-                    .footer strong { color: #a1a1aa; font-weight: 600; }
+                    .footer strong { color: #111827; font-weight: 600; }
                 </style>
             </head>
             <body>
