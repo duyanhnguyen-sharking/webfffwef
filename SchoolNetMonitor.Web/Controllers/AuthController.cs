@@ -79,20 +79,27 @@ public class AuthController : Controller
                 <link rel="icon" type="image/png" href="/images/hvktcnan-logo.png" />
                 <style>
                     * { box-sizing: border-box; font-family: "Plus Jakarta Sans", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif; }
-                    html, body { margin: 0; padding: 0; min-height: 100vh; background: #fafafa; color: #111827; -webkit-font-smoothing: antialiased; }
+                    html, body {
+                        margin: 0; padding: 0; min-height: 100vh; color: #0f172a; -webkit-font-smoothing: antialiased;
+                        background-color: #f1f5f9;
+                        background-image:
+                            radial-gradient(ellipse 65% 75% at 75% 48%, rgba(29, 78, 216, 0.13) 0%, rgba(15, 41, 66, 0.05) 45%, transparent 75%),
+                            radial-gradient(ellipse 55% 65% at 22% 18%, rgba(14, 165, 233, 0.07) 0%, transparent 70%);
+                    }
                     .login-grid {
                         display: grid; grid-template-columns: 1fr 1fr; min-height: 100vh; width: 100%;
+                        max-width: 1360px; margin: 0 auto;
                     }
                     @media (max-width: 960px) {
                         .login-grid { grid-template-columns: 1fr; }
-                        .right-pane { order: -1; min-height: 320px !important; padding: 36px 20px !important; }
-                        .orbital-stage { width: 240px !important; height: 240px !important; }
-                        .academy-slot { width: 158px !important; height: 158px !important; }
+                        .right-pane { order: -1; min-height: 300px !important; padding: 32px 20px 10px !important; }
+                        .orbital-stage { width: 230px !important; height: 230px !important; }
+                        .academy-slot { width: 152px !important; height: 152px !important; }
                     }
-                    /* LEFT PANE — Pure White T2 Swiss Minimalist */
+                    /* LEFT PANE — Seamless Unified T1 Canvas + Clean White Form Card */
                     .left-pane {
-                        background: #ffffff; border-right: 1px solid #e5e7eb;
-                        padding: 34px 28px; display: flex; flex-direction: column;
+                        background: transparent;
+                        padding: 32px 28px; display: flex; flex-direction: column;
                         justify-content: space-between; align-items: center;
                     }
                     .brand-stack { display: flex; flex-direction: column; align-items: center; gap: 8px; text-decoration: none; }
@@ -100,7 +107,11 @@ public class AuthController : Controller
                         font-size: 11.5px; font-weight: 800; letter-spacing: 0.18em; color: #0f2942; text-transform: uppercase;
                     }
                     .brand-word span { color: #1d4ed8; font-weight: 700; }
-                    .form-wrap { width: 100%; max-width: 370px; margin: 28px 0; }
+                    .form-wrap {
+                        width: 100%; max-width: 400px; margin: 24px 0; padding: 28px 26px;
+                        background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px;
+                        box-shadow: 0 12px 32px rgba(15, 41, 66, 0.07);
+                    }
                     .head { text-align: center; margin-bottom: 20px; }
                     .title { font-size: 24px; font-weight: 700; color: #0f2942; letter-spacing: -0.025em; margin: 0; }
                     .sub { font-size: 12.5px; color: #64748b; margin-top: 6px; line-height: 1.5; }
@@ -184,15 +195,15 @@ public class AuthController : Controller
                     }
                     .footer-copy strong { color: #111827; font-weight: 600; }
 
-                    /* RIGHT PANE — Institutional Navy T1 Stage + Crisp White Concentric Rings + 3D Spinning Academy Logo */
+                    /* RIGHT PANE — Seamless Unified T1 Canvas + Concentric Rings + 3D Spinning Academy Logo */
                     .right-pane {
-                        background: radial-gradient(circle at 50% 45%, #1e3a5f 0%, #0f2942 58%, #091a2c 100%);
+                        background: transparent;
                         display: flex; flex-direction: column; align-items: center; justify-content: center;
                         padding: 40px 28px; position: relative; overflow: hidden;
                     }
                     .bg-halo {
-                        position: absolute; width: 480px; height: 480px; border-radius: 999px;
-                        border: 1px solid rgba(147, 197, 253, 0.16); pointer-events: none;
+                        position: absolute; width: 470px; height: 470px; border-radius: 999px;
+                        border: 1px solid rgba(15, 41, 66, 0.08); pointer-events: none;
                     }
                     .orbital-stage {
                         position: relative; width: 344px; height: 344px;
@@ -200,19 +211,19 @@ public class AuthController : Controller
                     }
                     .ring-outer {
                         position: absolute; inset: 0; border-radius: 999px;
-                        border: 1.5px dashed rgba(147, 197, 253, 0.36); pointer-events: none;
+                        border: 1.5px dashed rgba(29, 78, 216, 0.30); pointer-events: none;
                         transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.35s ease;
                     }
                     .ring-mid {
                         position: absolute; inset: 26px; border-radius: 999px;
-                        border: 1.5px solid rgba(191, 219, 254, 0.25); background: rgba(255, 255, 255, 0.06);
+                        border: 1.5px solid rgba(15, 41, 66, 0.14); background: rgba(255, 255, 255, 0.55);
                         pointer-events: none;
                         transition: border-color 0.35s ease, transform 0.6s ease;
                     }
                     .ring-inner {
                         position: absolute; inset: 50px; border-radius: 999px;
-                        border: 3px solid rgba(255, 255, 255, 0.92); background: #ffffff;
-                        box-shadow: 0 18px 42px rgba(0, 0, 0, 0.38); pointer-events: none;
+                        border: 2.5px solid #cbd5e1; background: #ffffff;
+                        box-shadow: 0 16px 38px rgba(15, 41, 66, 0.12); pointer-events: none;
                     }
                     .academy-slot {
                         position: relative; z-index: 10; width: 222px; height: 222px;
@@ -230,20 +241,20 @@ public class AuthController : Controller
                     }
                     .academy-slot:hover .academy-spinner {
                         transform: rotateY(360deg) scale(1.06);
-                        filter: drop-shadow(0 12px 24px rgba(56, 189, 248, 0.35));
+                        filter: drop-shadow(0 12px 22px rgba(29, 78, 216, 0.22));
                     }
                     .orbital-stage:has(.academy-slot:hover) .ring-outer {
-                        transform: rotate(-45deg) scale(1.03); border-color: #93c5fd;
+                        transform: rotate(-45deg) scale(1.03); border-color: #1d4ed8;
                     }
                     .orbital-stage:has(.academy-slot:hover) .ring-mid {
-                        border-color: rgba(147, 197, 253, 0.55); transform: scale(1.02);
+                        border-color: rgba(29, 78, 216, 0.35); transform: scale(1.02);
                     }
                     .academy-caption { margin-top: 26px; text-align: center; position: relative; z-index: 10; }
                     .academy-name {
                         font-size: 13.5px; font-weight: 800; letter-spacing: 0.06em;
-                        color: #ffffff; text-transform: uppercase;
+                        color: #0f2942; text-transform: uppercase;
                     }
-                    .academy-en { font-size: 12px; color: #93c5fd; margin-top: 4px; }
+                    .academy-en { font-size: 12px; color: #475569; margin-top: 4px; }
                 </style>
             </head>
             <body>
