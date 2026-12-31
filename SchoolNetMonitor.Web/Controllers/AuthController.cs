@@ -75,8 +75,8 @@ public class AuthController : Controller
             <head>
                 <meta charset="utf-8" />
                 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-                <title>Đăng nhập SOC — SchoolNetMonitor</title>
-                <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+                <title>Đăng nhập SOC — Học viện Kỹ thuật &amp; Công nghệ An ninh</title>
+                <link rel="icon" type="image/png" href="/images/hvktcnan-logo.png" />
                 <style>
                     * { box-sizing: border-box; font-family: "Plus Jakarta Sans", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif; }
                     html, body { margin: 0; padding: 0; min-height: 100vh; background: #fafafa; color: #111827; -webkit-font-smoothing: antialiased; }
@@ -97,26 +97,26 @@ public class AuthController : Controller
                     }
                     .brand-stack { display: flex; flex-direction: column; align-items: center; gap: 8px; text-decoration: none; }
                     .brand-word {
-                        font-size: 11.5px; font-weight: 800; letter-spacing: 0.2em; color: #111827; text-transform: uppercase;
+                        font-size: 11.5px; font-weight: 800; letter-spacing: 0.18em; color: #0f2942; text-transform: uppercase;
                     }
-                    .brand-word span { color: #9ca3af; font-weight: 600; }
+                    .brand-word span { color: #1d4ed8; font-weight: 700; }
                     .form-wrap { width: 100%; max-width: 370px; margin: 28px 0; }
                     .head { text-align: center; margin-bottom: 20px; }
-                    .title { font-size: 24px; font-weight: 700; color: #111827; letter-spacing: -0.025em; margin: 0; }
-                    .sub { font-size: 12.5px; color: #6b7280; margin-top: 6px; line-height: 1.5; }
+                    .title { font-size: 24px; font-weight: 700; color: #0f2942; letter-spacing: -0.025em; margin: 0; }
+                    .sub { font-size: 12.5px; color: #64748b; margin-top: 6px; line-height: 1.5; }
                     .seg-track {
                         display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px;
-                        background: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 10px; margin-bottom: 16px;
+                        background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 10px; margin-bottom: 16px;
                     }
                     .seg-btn {
-                        border: 1px solid transparent; background: transparent; color: #6b7280;
+                        border: 1px solid transparent; background: transparent; color: #64748b;
                         font-size: 12px; font-weight: 600; padding: 8px 10px; border-radius: 8px;
                         cursor: pointer; transition: all 0.16s ease;
                     }
-                    .seg-btn:hover { color: #111827; }
+                    .seg-btn:hover { color: #0f2942; }
                     .seg-btn.active {
-                        background: #ffffff; color: #111827; border-color: #e5e7eb;
-                        box-shadow: 0 1px 4px rgba(17, 24, 39, 0.08);
+                        background: #ffffff; color: #0f2942; border-color: #cbd5e1;
+                        box-shadow: 0 1px 4px rgba(15, 41, 66, 0.08);
                     }
                     .banner {
                         padding: 11px 13px; border-radius: 9px; font-size: 12.5px; line-height: 1.55; margin-bottom: 14px;
@@ -129,7 +129,7 @@ public class AuthController : Controller
                         margin-bottom: 12px; transition: border-color 0.18s ease, box-shadow 0.18s ease;
                     }
                     .input-box:focus-within {
-                        border-color: #111827; box-shadow: 0 0 0 3px rgba(17, 24, 39, 0.08);
+                        border-color: #1d4ed8; box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
                     }
                     .input-ico { width: 18px; height: 18px; color: #6b7280; flex-shrink: 0; }
                     .input-div { width: 1px; height: 28px; background: #e5e7eb; flex-shrink: 0; }
@@ -157,15 +157,15 @@ public class AuthController : Controller
                         margin: 4px 0 16px; font-size: 12.5px; color: #4b5563;
                     }
                     .chk { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; user-select: none; }
-                    .chk input { accent-color: #111827; width: 14px; height: 14px; cursor: pointer; }
-                    .role-tag { color: #15803d; font-weight: 600; font-size: 12px; }
+                    .chk input { accent-color: #1d4ed8; width: 14px; height: 14px; cursor: pointer; }
+                    .role-tag { color: #1d4ed8; font-weight: 600; font-size: 12px; }
                     button.submit {
-                        width: 100%; padding: 12px 16px; border-radius: 10px; border: 1px solid #111827;
-                        background: #111827; color: #ffffff; font-weight: 600; font-size: 13.5px; cursor: pointer;
-                        box-shadow: 0 4px 14px rgba(17, 24, 39, 0.14);
+                        width: 100%; padding: 12px 16px; border-radius: 10px; border: 1px solid #1d4ed8;
+                        background: #1d4ed8; color: #ffffff; font-weight: 600; font-size: 13.5px; cursor: pointer;
+                        box-shadow: 0 4px 14px rgba(29, 78, 216, 0.22);
                         transition: background-color 0.18s ease, transform 0.08s ease, box-shadow 0.2s ease;
                     }
-                    button.submit:hover { background: #1f2937; border-color: #1f2937; box-shadow: 0 6px 18px rgba(17, 24, 39, 0.20); }
+                    button.submit:hover { background: #1e40af; border-color: #1e40af; box-shadow: 0 6px 18px rgba(29, 78, 216, 0.30); }
                     button.submit:active { transform: translateY(1px); }
                     button.submit:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
                     .sec-sep {
@@ -184,15 +184,15 @@ public class AuthController : Controller
                     }
                     .footer-copy strong { color: #111827; font-weight: 600; }
 
-                    /* RIGHT PANE — Minimalist T2 Stage + Concentric Rings + 3D Spinning Academy Logo */
+                    /* RIGHT PANE — Institutional Navy T1 Stage + Crisp White Concentric Rings + 3D Spinning Academy Logo */
                     .right-pane {
-                        background: radial-gradient(circle at 50% 48%, rgba(17, 24, 39, 0.045) 0%, rgba(243, 244, 246, 0.88) 58%, #fafafa 100%);
+                        background: radial-gradient(circle at 50% 45%, #1e3a5f 0%, #0f2942 58%, #091a2c 100%);
                         display: flex; flex-direction: column; align-items: center; justify-content: center;
                         padding: 40px 28px; position: relative; overflow: hidden;
                     }
                     .bg-halo {
                         position: absolute; width: 480px; height: 480px; border-radius: 999px;
-                        border: 1px solid rgba(209, 213, 219, 0.65); pointer-events: none;
+                        border: 1px solid rgba(147, 197, 253, 0.16); pointer-events: none;
                     }
                     .orbital-stage {
                         position: relative; width: 344px; height: 344px;
@@ -200,19 +200,19 @@ public class AuthController : Controller
                     }
                     .ring-outer {
                         position: absolute; inset: 0; border-radius: 999px;
-                        border: 1.5px dashed #d1d5db; pointer-events: none;
+                        border: 1.5px dashed rgba(147, 197, 253, 0.36); pointer-events: none;
                         transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.35s ease;
                     }
                     .ring-mid {
                         position: absolute; inset: 26px; border-radius: 999px;
-                        border: 1.5px solid #e5e7eb; background: rgba(255, 255, 255, 0.55);
-                        box-shadow: inset 0 0 24px rgba(17, 24, 39, 0.03); pointer-events: none;
+                        border: 1.5px solid rgba(191, 219, 254, 0.25); background: rgba(255, 255, 255, 0.06);
+                        pointer-events: none;
                         transition: border-color 0.35s ease, transform 0.6s ease;
                     }
                     .ring-inner {
                         position: absolute; inset: 50px; border-radius: 999px;
-                        border: 2px solid #d1d5db; background: #ffffff;
-                        box-shadow: 0 12px 32px rgba(17, 24, 39, 0.08); pointer-events: none;
+                        border: 3px solid rgba(255, 255, 255, 0.92); background: #ffffff;
+                        box-shadow: 0 18px 42px rgba(0, 0, 0, 0.38); pointer-events: none;
                     }
                     .academy-slot {
                         position: relative; z-index: 10; width: 222px; height: 222px;
@@ -230,31 +230,27 @@ public class AuthController : Controller
                     }
                     .academy-slot:hover .academy-spinner {
                         transform: rotateY(360deg) scale(1.06);
-                        filter: drop-shadow(0 12px 22px rgba(17, 24, 39, 0.16));
+                        filter: drop-shadow(0 12px 24px rgba(56, 189, 248, 0.35));
                     }
                     .orbital-stage:has(.academy-slot:hover) .ring-outer {
-                        transform: rotate(-45deg) scale(1.03); border-color: #111827;
+                        transform: rotate(-45deg) scale(1.03); border-color: #93c5fd;
                     }
                     .orbital-stage:has(.academy-slot:hover) .ring-mid {
-                        border-color: #9ca3af; transform: scale(1.02);
+                        border-color: rgba(147, 197, 253, 0.55); transform: scale(1.02);
                     }
                     .academy-caption { margin-top: 26px; text-align: center; position: relative; z-index: 10; }
                     .academy-name {
-                        font-size: 13px; font-weight: 800; letter-spacing: 0.06em;
-                        color: #111827; text-transform: uppercase;
+                        font-size: 13.5px; font-weight: 800; letter-spacing: 0.06em;
+                        color: #ffffff; text-transform: uppercase;
                     }
-                    .academy-en { font-size: 12px; color: #6b7280; margin-top: 4px; }
+                    .academy-en { font-size: 12px; color: #93c5fd; margin-top: 4px; }
                 </style>
             </head>
             <body>
                 <div class="login-grid">
                     <section class="left-pane">
                         <a class="brand-stack" href="/Login">
-                            <svg width="36" height="36" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                                <rect x="4" y="4" width="56" height="56" rx="15" fill="#111827" stroke="#111827" stroke-width="3"/>
-                                <path d="M29 21H18.5C16.3 21 14.5 22.8 14.5 25C14.5 27.2 16.3 29 18.5 29H25.5C27.7 29 29.5 30.8 29.5 33V39C29.5 41.2 27.7 43 25.5 43H14.5" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-                                <path d="M36.5 43V21L49.5 43V21" stroke="#34d399" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-                            </svg>
+                            <img src="/images/hvktcnan-logo.png" alt="Logo Học viện" width="42" height="42" style="display:block; object-fit:contain;" />
                             <div class="brand-word">SCHOOLNET MONITOR <span>SOC</span></div>
                         </a>
 

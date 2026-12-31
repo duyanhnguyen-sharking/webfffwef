@@ -1,0 +1,652 @@
+/* ============================================================================
+   SchoolNetMonitor — Theme T1: Hành chính Giáo dục (Gov/Edu Navy & Slate)
+   Deep Navy Sidebar (#0F2942) • Royal Blue Accent (#1D4ED8) • Cool Slate (#F1F5F9) • Crisp White Cards (#FFFFFF)
+   ============================================================================ */
+
+:root {
+    --soc-bg: #f1f5f9;
+    --soc-surface: #ffffff;
+    --soc-surface-2: #f8fafc;
+    --soc-sidebar: #0f2942;
+    --soc-header: #ffffff;
+    --soc-border: #e2e8f0;
+    --soc-border-hover: #cbd5e1;
+    --soc-navy: #0f2942;
+    --soc-blue: #1d4ed8;
+    --soc-teal: #047857;
+    --soc-teal-bright: #059669;
+    --soc-violet: #4338ca;
+    --soc-violet-bright: #4f46e5;
+    --soc-coral: #b45309;
+    --soc-cyan: #0369a1;
+    --soc-text: #0f172a;
+    --soc-text-strong: #0f172a;
+    --soc-muted: #64748b;
+
+    --rz-body-background-color: #f1f5f9;
+    --rz-base-background-color: #ffffff;
+    --rz-base-100: #f8fafc;
+    --rz-base-200: #f1f5f9;
+    --rz-base-300: #e2e8f0;
+    --rz-base-400: #cbd5e1;
+    --rz-text-color: #0f172a;
+    --rz-text-title-color: #0f172a;
+    --rz-text-secondary-color: #64748b;
+    --rz-primary: #1d4ed8;
+    --rz-primary-light: #2563eb;
+    --rz-primary-dark: #1e40af;
+    --rz-secondary: #f1f5f9;
+    --rz-success: #047857;
+    --rz-warning: #b45309;
+    --rz-danger: #b91c1c;
+    --rz-info: #0369a1;
+    --rz-border-color: #e2e8f0;
+    --rz-grid-background-color: #ffffff;
+    --rz-grid-header-background-color: #f8fafc;
+    --rz-grid-stripe-background-color: #f8fafc;
+    --rz-grid-hover-background-color: #eff6ff;
+    --rz-sidebar-background-color: #0f2942;
+    --rz-header-background-color: #ffffff;
+    --rz-panel-menu-background-color: transparent;
+    --rz-panel-menu-item-active-background-color: rgba(255, 255, 255, 0.14);
+    --rz-panel-menu-item-active-color: #ffffff;
+}
+
+html, body {
+    background-color: #f1f5f9 !important;
+    color: #0f172a !important;
+}
+
+/* ---------- LAYOUT & HEADER ---------- */
+.rz-layout {
+    background: #f1f5f9 !important;
+}
+
+.rz-header {
+    background: #ffffff !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05) !important;
+}
+
+.rz-header .rz-sidebar-toggle,
+.rz-header .rz-sidebar-toggle .rzi {
+    color: #0f2942 !important;
+}
+
+.soc-brand-logo {
+    width: 34px;
+    height: 34px;
+    object-fit: contain;
+    display: block;
+    border-radius: 50%;
+    transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.soc-brand-link:hover .soc-brand-logo {
+    transform: rotateY(360deg);
+}
+
+.soc-live-pill {
+    background: #ecfdf5 !important;
+    border: 1px solid #a7f3d0 !important;
+    color: #047857 !important;
+}
+
+.soc-live-pill.paused {
+    background: #f1f5f9 !important;
+    border-color: #cbd5e1 !important;
+    color: #64748b !important;
+}
+
+.soc-live-dot {
+    background: #059669 !important;
+    box-shadow: none !important;
+}
+
+.soc-health-chip {
+    background: #ecfdf5 !important;
+    border: 1px solid #a7f3d0 !important;
+    color: #047857 !important;
+}
+
+.soc-health-chip.warn {
+    background: #fffbeb !important;
+    border-color: #fde68a !important;
+    color: #b45309 !important;
+}
+
+.soc-health-chip.crit {
+    background: #fef2f2 !important;
+    border-color: #fecaca !important;
+    color: #b91c1c !important;
+}
+
+/* ---------- NAVY SIDEBAR (T1 INSTITUTIONAL) ---------- */
+.rz-sidebar {
+    background: linear-gradient(180deg, #0f2942 0%, #0b1f33 100%) !important;
+    border-right: 1px solid #1e3a5f !important;
+}
+
+.rz-panel-menu .rz-navigation-item-wrapper:hover {
+    background: rgba(255, 255, 255, 0.08) !important;
+}
+
+.rz-panel-menu .rz-navigation-item-wrapper-active,
+.rz-panel-menu .rz-navigation-item-link.rz-navigation-item-link-active {
+    background: rgba(255, 255, 255, 0.15) !important;
+    color: #ffffff !important;
+    box-shadow: inset 3px 0 0 #38bdf8 !important;
+    border-radius: 8px !important;
+}
+
+.rz-panel-menu .rz-navigation-item-wrapper-active .rz-navigation-item-text,
+.rz-panel-menu .rz-navigation-item-wrapper-active .rzi,
+.rz-panel-menu .rz-navigation-item-link-active .rz-navigation-item-text,
+.rz-panel-menu .rz-navigation-item-link-active .rzi {
+    color: #ffffff !important;
+    font-weight: 700 !important;
+}
+
+.rz-panel-menu > .rz-navigation-item > .rz-navigation-item-wrapper .rz-navigation-item-text {
+    color: #7da0c4 !important;
+    font-size: 11px !important;
+    letter-spacing: 0.07em;
+}
+
+.rz-panel-menu > .rz-navigation-item > .rz-navigation-item-wrapper .rzi {
+    color: #93c5fd !important;
+}
+
+.rz-panel-menu .rz-navigation-menu .rz-navigation-item-text {
+    color: #e2e8f0 !important;
+}
+
+.rz-panel-menu .rz-navigation-menu .rzi {
+    color: #93c5fd !important;
+}
+
+.soc-sidebar-footer {
+    background: rgba(255, 255, 255, 0.08) !important;
+    border: 1px solid rgba(147, 197, 253, 0.22) !important;
+    border-radius: 10px !important;
+}
+
+.soc-sidebar-footer-icon {
+    background: rgba(56, 189, 248, 0.18) !important;
+    color: #7dd3fc !important;
+    border-radius: 8px !important;
+}
+
+.soc-sidebar-footer-title {
+    color: #ffffff !important;
+}
+
+.soc-sidebar-footer-sub {
+    color: #93c5fd !important;
+}
+
+/* ---------- CARDS & KPI TILES (CRISP WHITE ON SLATE) ---------- */
+.rz-card {
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 12px !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05) !important;
+    color: #0f172a !important;
+}
+
+.rz-card:hover {
+    border-color: #cbd5e1 !important;
+}
+
+.soc-bento-kpi {
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 12px !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05) !important;
+}
+
+.soc-bento-kpi::after {
+    display: none !important;
+}
+
+.soc-bento-kpi::before {
+    height: 3px !important;
+    opacity: 1 !important;
+}
+
+.soc-kpi-teal::before { background: #059669 !important; }
+.soc-kpi-cyan::before { background: #1d4ed8 !important; }
+.soc-kpi-violet::before { background: #0f2942 !important; }
+.soc-kpi-coral::before { background: #d97706 !important; }
+.soc-kpi-rose::before { background: #dc2626 !important; }
+
+.soc-bento-kpi:hover {
+    transform: translateY(-1px);
+    border-color: #94a3b8 !important;
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.07) !important;
+}
+
+.soc-bento-kpi.clickable.active-filter {
+    border-color: #1d4ed8 !important;
+    box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.18) !important;
+}
+
+.soc-kpi-title {
+    color: #64748b !important;
+    font-weight: 600 !important;
+}
+
+.soc-kpi-num {
+    color: #0f172a !important;
+}
+
+.soc-kpi-chip.teal { background: #ecfdf5 !important; color: #047857 !important; border: 1px solid #a7f3d0 !important; }
+.soc-kpi-chip.coral { background: #fffbeb !important; color: #b45309 !important; border: 1px solid #fde68a !important; }
+.soc-kpi-chip.violet { background: #eef2ff !important; color: #3730a3 !important; border: 1px solid #c7d2fe !important; }
+.soc-kpi-chip.danger { background: #fef2f2 !important; color: #b91c1c !important; border: 1px solid #fecaca !important; }
+.soc-kpi-chip.cyan { background: #eff6ff !important; color: #1d4ed8 !important; border: 1px solid #bfdbfe !important; }
+.soc-kpi-chip.muted { background: #f1f5f9 !important; color: #475569 !important; border: 1px solid #e2e8f0 !important; }
+
+/* ---------- BUTTONS (DISTINCT ROLES, ZERO COLOR OVERLAP) ---------- */
+.rz-button {
+    border-radius: 8px !important;
+    box-shadow: none !important;
+    font-weight: 600 !important;
+}
+
+.rz-button.rz-primary:not(.rz-variant-outlined) {
+    background: #1d4ed8 !important;
+    border: 1px solid #1d4ed8 !important;
+    color: #ffffff !important;
+}
+
+.rz-button.rz-primary:not(.rz-variant-outlined):hover {
+    background: #1e40af !important;
+    border-color: #1e40af !important;
+    filter: none !important;
+}
+
+.rz-button.rz-secondary:not(.rz-variant-outlined) {
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    color: #0f2942 !important;
+}
+
+.rz-button.rz-secondary:not(.rz-variant-outlined):hover {
+    background: #f8fafc !important;
+    border-color: #94a3b8 !important;
+}
+
+.rz-button.rz-info:not(.rz-variant-outlined) {
+    background: #0f2942 !important;
+    border: 1px solid #0f2942 !important;
+    color: #ffffff !important;
+}
+
+.rz-button.rz-info:not(.rz-variant-outlined):hover {
+    background: #1e3a5f !important;
+    border-color: #1e3a5f !important;
+}
+
+.rz-button.rz-success:not(.rz-variant-outlined) {
+    background: #047857 !important;
+    border: 1px solid #047857 !important;
+    color: #ffffff !important;
+}
+
+.rz-button.rz-danger:not(.rz-variant-outlined) {
+    background: #b91c1c !important;
+    border: 1px solid #b91c1c !important;
+    color: #ffffff !important;
+}
+
+.rz-button.rz-warning:not(.rz-variant-outlined) {
+    background: #d97706 !important;
+    border: 1px solid #d97706 !important;
+    color: #ffffff !important;
+}
+
+.rz-button.rz-variant-outlined.rz-primary { color: #1d4ed8 !important; border-color: #93c5fd !important; background: #eff6ff !important; }
+.rz-button.rz-variant-outlined.rz-info { color: #0f2942 !important; border-color: #cbd5e1 !important; background: #f8fafc !important; }
+.rz-button.rz-variant-outlined.rz-success { color: #047857 !important; border-color: #a7f3d0 !important; background: #ecfdf5 !important; }
+.rz-button.rz-variant-outlined.rz-warning { color: #b45309 !important; border-color: #fde68a !important; background: #fffbeb !important; }
+.rz-button.rz-variant-outlined.rz-danger { color: #b91c1c !important; border-color: #fecaca !important; background: #fef2f2 !important; }
+.rz-button.rz-variant-outlined.rz-secondary { color: #334155 !important; border-color: #cbd5e1 !important; background: #ffffff !important; }
+
+/* SelectBar & Switch */
+.rz-selectbutton .rz-button {
+    background: #ffffff !important;
+    color: #334155 !important;
+    border: 1px solid #cbd5e1 !important;
+}
+
+.rz-selectbutton .rz-button.rz-state-active {
+    background: #1d4ed8 !important;
+    color: #ffffff !important;
+    border-color: #1d4ed8 !important;
+}
+
+/* ---------- DATAGRID, TABS, DIALOGS, FORMS ---------- */
+.rz-data-grid {
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 10px !important;
+    background: #ffffff !important;
+}
+
+.rz-grid-table thead th {
+    background: #f8fafc !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+    color: #334155 !important;
+}
+
+.rz-grid-table thead th .rz-column-title-text {
+    color: #334155 !important;
+    font-weight: 700 !important;
+}
+
+.rz-grid-table td {
+    color: #0f172a !important;
+    border-color: #f1f5f9 !important;
+}
+
+.rz-grid-table tbody tr:hover td {
+    background: #f8fafc !important;
+}
+
+.rz-tabview-nav {
+    border-bottom: 1px solid #cbd5e1 !important;
+    background: transparent !important;
+}
+
+.rz-tabview-nav li a {
+    color: #475569 !important;
+    font-weight: 600 !important;
+}
+
+.rz-tabview-nav .rz-tabview-selected {
+    border-top: 2px solid #1d4ed8 !important;
+    background: #ffffff !important;
+}
+
+.rz-tabview-nav .rz-tabview-selected a {
+    color: #1d4ed8 !important;
+    font-weight: 700 !important;
+}
+
+.rz-dialog {
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 12px !important;
+    color: #0f172a !important;
+}
+
+.rz-form-field-label {
+    color: #334155 !important;
+    font-weight: 600 !important;
+}
+
+.rz-form-field-content {
+    background: #ffffff !important;
+    border-color: #cbd5e1 !important;
+}
+
+/* ---------- PANELS, STRIPS, TAGS, DROPZONES & CHARTS ---------- */
+.soc-panel-header { border-bottom: 1px solid #e2e8f0 !important; }
+.soc-panel-title { color: #0f2942 !important; }
+
+.soc-info-strip {
+    background: #eff6ff !important;
+    border: 1px solid #bfdbfe !important;
+    color: #1e3a8a !important;
+}
+
+.soc-info-strip.warn {
+    background: #fffbeb !important;
+    border-color: #fde68a !important;
+    color: #92400e !important;
+}
+
+.soc-info-strip.danger {
+    background: #fef2f2 !important;
+    border-color: #fecaca !important;
+    color: #991b1b !important;
+}
+
+.soc-collapsible-bar {
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    color: #0f2942 !important;
+}
+
+.soc-collapsible-bar:hover {
+    background: #f8fafc !important;
+    border-color: #1d4ed8 !important;
+}
+
+.soc-collapsible-bar strong { color: #0f2942 !important; }
+
+.soc-nic-strip {
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    color: #0f172a !important;
+}
+
+.soc-nic-strip strong { color: #0f2942 !important; }
+
+.soc-mini-pill {
+    background: #f8fafc !important;
+    border: 1px solid #e2e8f0 !important;
+    color: #0f172a !important;
+}
+
+.soc-mini-pill.teal { background: #ecfdf5 !important; border-color: #a7f3d0 !important; color: #047857 !important; }
+.soc-mini-pill.violet { background: #eff6ff !important; border-color: #bfdbfe !important; color: #1e40af !important; }
+.soc-mini-pill.coral { background: #fffbeb !important; border-color: #fde68a !important; color: #b45309 !important; }
+
+.soc-feed-row {
+    background: #f8fafc !important;
+    border: 1px solid #e2e8f0 !important;
+    color: #0f172a !important;
+}
+
+.soc-cat-tag {
+    background: #eff6ff !important;
+    border: 1px solid #bfdbfe !important;
+    color: #1d4ed8 !important;
+}
+
+.soc-cat-tag.teal { background: #ecfdf5 !important; border-color: #a7f3d0 !important; color: #047857 !important; }
+.soc-cat-tag.violet { background: #eef2ff !important; border-color: #c7d2fe !important; color: #3730a3 !important; }
+.soc-cat-tag.amber { background: #fffbeb !important; border-color: #fde68a !important; color: #b45309 !important; }
+.soc-cat-tag.rose { background: #fef2f2 !important; border-color: #fecaca !important; color: #b91c1c !important; }
+.soc-cat-tag.muted { background: #f1f5f9 !important; border-color: #cbd5e1 !important; color: #475569 !important; }
+
+.soc-dropzone {
+    background: #f8fafc !important;
+    border: 1.5px dashed #94a3b8 !important;
+    color: #334155 !important;
+}
+
+.soc-dropzone:hover {
+    border-color: #1d4ed8 !important;
+    background: #eff6ff !important;
+}
+
+.soc-rule-step {
+    background: #f8fafc !important;
+    border: 1px solid #e2e8f0 !important;
+    color: #0f172a !important;
+}
+
+.soc-port-group {
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+}
+
+.soc-port-chip {
+    background: #f8fafc !important;
+    border: 1px solid #e2e8f0 !important;
+    color: #0f172a !important;
+}
+
+.soc-port-chip.web {
+    background: #ecfdf5 !important;
+    border-color: #a7f3d0 !important;
+    color: #047857 !important;
+}
+
+.soc-port-num { color: #0f2942 !important; }
+.soc-port-tag { color: #64748b !important; }
+.soc-port-chip.web .soc-port-tag { color: #047857 !important; }
+
+.soc-wave-stage {
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+}
+
+.soc-m4-callout {
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    color: #0f2942 !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08) !important;
+}
+
+.soc-m4-chart .rz-tick-text { fill: #475569 !important; }
+.soc-m4-chart .rz-grid-line { stroke: #e2e8f0 !important; }
+.soc-m4-chart .rz-series path[fill="none"] { filter: none !important; }
+
+.soc-radar-box,
+.soc-flow-grid {
+    background: #f8fafc !important;
+    border: 1px solid #e2e8f0 !important;
+}
+
+.soc-flow-col-title { color: #0f2942 !important; }
+
+.soc-flow-pill {
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    color: #0f172a !important;
+}
+
+.soc-flow-pill:hover {
+    border-color: #1d4ed8 !important;
+    box-shadow: 0 4px 12px rgba(29, 78, 216, 0.10) !important;
+}
+
+.soc-circle {
+    background: #ecfdf5 !important;
+    border-color: #059669 !important;
+    color: #047857 !important;
+    box-shadow: none !important;
+}
+
+.soc-circle.status-Warning { background: #fffbeb !important; border-color: #d97706 !important; color: #b45309 !important; }
+.soc-circle.status-Offline { background: #fef2f2 !important; border-color: #dc2626 !important; color: #b91c1c !important; }
+.soc-circle.status-Maintenance { background: #eff6ff !important; border-color: #1d4ed8 !important; color: #1e40af !important; }
+
+.soc-svg-title { fill: #0f2942 !important; }
+.soc-svg-label { fill: #334155 !important; }
+
+.soc-wifi-current-row { background: #eff6ff !important; }
+
+code {
+    background: #f1f5f9;
+    color: #0f2942;
+    padding: 1px 5px;
+    border-radius: 4px;
+}
+
+/* Alerts with Shade.Dark remapped cleanly to T1 light alerts */
+.rz-alert.rz-shade-dark {
+    background: #f8fafc !important;
+    border: 1px solid #cbd5e1 !important;
+    color: #0f172a !important;
+}
+
+.rz-alert.rz-danger.rz-shade-dark { background: #fef2f2 !important; border-color: #fecaca !important; color: #991b1b !important; }
+.rz-alert.rz-warning.rz-shade-dark { background: #fffbeb !important; border-color: #fde68a !important; color: #92400e !important; }
+.rz-alert.rz-success.rz-shade-dark { background: #ecfdf5 !important; border-color: #a7f3d0 !important; color: #065f46 !important; }
+.rz-alert.rz-info.rz-shade-dark { background: #eff6ff !important; border-color: #bfdbfe !important; color: #1e40af !important; }
+
+/* ============================================================================
+   COMPREHENSIVE INLINE-STYLE CONTRAST NORMALIZATION FOR ALL 21 RAZOR PAGES
+   Eliminates pale neon text on white cards & keeps dark code blocks readable
+   ============================================================================ */
+input[type="file"] { color: #0f172a !important; }
+
+.rz-body div[style*="rgba(15, 23, 42"],
+.rz-body div[style*="rgba(15,23,42"] {
+    background: #f8fafc !important;
+    border-color: #e2e8f0 !important;
+    color: #334155 !important;
+}
+
+.rz-body [style*="color:#ffffff"],
+.rz-body [style*="color:#fff"],
+.rz-body [style*="color:#f8fafc"],
+.rz-body [style*="color:#f1f5f9"],
+.rz-body [style*="color:#e2e8f0"] {
+    color: #0f172a !important;
+}
+
+/* Keep white text intact inside solid colored buttons & badges */
+.rz-body .rz-button:not(.rz-variant-outlined):not(.rz-secondary),
+.rz-body .rz-button:not(.rz-variant-outlined):not(.rz-secondary) *,
+.rz-body .rz-badge:not(.rz-badge-light) {
+    color: #ffffff !important;
+}
+
+/* Remap pale cyan/mint/violet/rose inline accents to crisp T1 institutional colors */
+.rz-body [style*="color:#2dd4bf"],
+.rz-body [style*="color:#5eead4"] {
+    color: #047857 !important;
+}
+
+.rz-body [style*="color:#38bdf8"],
+.rz-body [style*="color:#7dd3fc"] {
+    color: #1d4ed8 !important;
+}
+
+.rz-body [style*="color:#c4b5fd"],
+.rz-body [style*="color:#a78bfa"] {
+    color: #3730a3 !important;
+}
+
+.rz-body [style*="color:#fbbf24"],
+.rz-body [style*="color:#fcd34d"],
+.rz-body [style*="color:#fdba74"] {
+    color: #b45309 !important;
+}
+
+.rz-body [style*="color:#fb7185"],
+.rz-body [style*="color:#fda4af"],
+.rz-body [style*="color:#fca5a5"] {
+    color: #b91c1c !important;
+}
+
+/* SNMP quick-select pill buttons inside white cards */
+.rz-body button[style*="rgba(20,184,166"] {
+    background: #eff6ff !important;
+    border-color: #93c5fd !important;
+    color: #1e40af !important;
+}
+
+/* Dark terminal command boxes (Cisco/MikroTik/PowerShell) keep crisp dark contrast */
+.rz-body div[style*="background:#060b16"],
+.rz-body div[style*="background:#070c1a"] {
+    background: #0f2942 !important;
+    border-color: #1e3a5f !important;
+    color: #e2e8f0 !important;
+}
+
+.rz-body div[style*="background:#060b16"] strong,
+.rz-body div[style*="background:#070c1a"] strong {
+    color: #ffffff !important;
+}
+
+.rz-body div[style*="background:#060b16"] code,
+.rz-body div[style*="background:#070c1a"] code {
+    background: rgba(255, 255, 255, 0.12) !important;
+    color: #7dd3fc !important;
+}

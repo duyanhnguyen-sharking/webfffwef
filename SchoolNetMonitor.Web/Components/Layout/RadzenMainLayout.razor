@@ -14,9 +14,9 @@
             <!-- LEFT: BRAND & LIVE PILL -->
             <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.65rem">
                 <RadzenSidebarToggle Click="@(() => _sidebarExpanded = !_sidebarExpanded)" />
-                <a href="/" style="display:inline-flex; align-items:center; gap:0.6rem; text-decoration:none;">
-                    <img src="favicon.svg" alt="SN Logo" width="32" height="32" style="display:block; border-radius:8px; flex-shrink:0;" />
-                    <span style="font-weight:800; font-size:16px; color:var(--soc-text-strong); letter-spacing:-0.01em;">
+                <a href="/" class="soc-brand-link" style="display:inline-flex; align-items:center; gap:0.6rem; text-decoration:none; perspective:600px;">
+                    <img src="images/hvktcnan-logo.png" alt="Logo Học viện Kỹ thuật và Công nghệ An ninh" class="soc-brand-logo" />
+                    <span style="font-weight:800; font-size:16px; color:#0f2942; letter-spacing:-0.01em;">
                         SchoolNetMonitor
                     </span>
                 </a>
@@ -105,8 +105,8 @@
                 <RadzenIcon Icon="verified_user" style="font-size:18px;" />
             </span>
             <div style="min-width:0; flex:1;">
-                <div style="font-size:12.5px; font-weight:800; color:var(--soc-text-strong); line-height:1.2;">SOC • .NET 8 Radzen</div>
-                <div style="font-size:11px; color:var(--soc-teal); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                <div class="soc-sidebar-footer-title" style="font-size:12.5px; font-weight:800; line-height:1.2;">SOC • HVKTCNAN</div>
+                <div class="soc-sidebar-footer-sub" style="font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                     @(_openAlerts > 0 ? $"Đang mở {_openAlerts} sự cố • Rủi ro {_riskScore}/100" : $"Bảo mật tốt • Rủi ro {_riskScore}/100")
                 </div>
             </div>
