@@ -517,8 +517,76 @@ html, body {
 
 .soc-radar-box,
 .soc-flow-grid {
-    background: #f8fafc !important;
-    border: 1px solid #e2e8f0 !important;
+    background: linear-gradient(180deg, #eff5fc 0%, #f8fafc 55%, #eef3f9 100%) !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 12px !important;
+}
+
+.soc-iso-cable-flow {
+    stroke-dasharray: 7 6;
+    animation: socIsoDash 1.25s linear infinite;
+}
+
+@keyframes socIsoDash {
+    to { stroke-dashoffset: -26; }
+}
+
+.soc-iso-node {
+    cursor: pointer;
+    transition: filter 0.18s ease;
+}
+
+.soc-iso-node:hover {
+    filter: drop-shadow(0 7px 12px rgba(15, 41, 66, 0.24));
+}
+
+.soc-iso-err-blink {
+    animation: socIsoErrPulse 1.15s ease-in-out infinite;
+}
+
+@keyframes socIsoErrPulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+}
+
+.soc-tree-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+    padding: 7px 10px;
+    border-radius: 10px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+}
+
+.soc-tree-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 9px;
+    border-radius: 7px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.14s ease;
+}
+
+.soc-tree-btn:hover {
+    background: #eff6ff;
+    border-color: #93c5fd;
+    color: #1d4ed8;
+}
+
+.soc-tree-btn.active {
+    background: #1d4ed8;
+    border-color: #1d4ed8;
+    color: #ffffff;
 }
 
 .soc-flow-col-title { color: #0f2942 !important; }
@@ -576,10 +644,54 @@ code {
 input[type="file"] { color: #0f172a !important; }
 
 .rz-body div[style*="rgba(15, 23, 42"],
-.rz-body div[style*="rgba(15,23,42"] {
+.rz-body div[style*="rgba(15,23,42"],
+.rz-body div[style*="rgba(30, 41, 59"],
+.rz-body div[style*="rgba(30,41,59"] {
     background: #f8fafc !important;
     border-color: #e2e8f0 !important;
     color: #334155 !important;
+}
+
+/* Zone filter pills, chart legend pills & inline buttons previously using dark slate translucent bg */
+.rz-body button[style*="rgba(15, 23, 42"],
+.rz-body button[style*="rgba(15,23,42"],
+.rz-body button[style*="rgba(30, 41, 59"],
+.rz-body button[style*="rgba(30,41,59"],
+.rz-body span[style*="rgba(15, 23, 42"],
+.rz-body span[style*="rgba(15,23,42"] {
+    background: #f8fafc !important;
+    color: #0f172a !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.rz-body button[style*="rgba(15,23,42"]:not([style*="border-radius:999px"]),
+.rz-body button[style*="rgba(15, 23, 42"]:not([style*="border-radius:999px"]) {
+    border-color: #cbd5e1 !important;
+}
+
+.rz-body button[style*="rgba(15,23,42"]:hover,
+.rz-body button[style*="rgba(15, 23, 42"]:hover {
+    background: #eff6ff !important;
+    border-color: #93c5fd !important;
+}
+
+.rz-body button[style*="rgba(15,23,42"] .soc-muted,
+.rz-body button[style*="rgba(15, 23, 42"] .soc-muted {
+    color: #475569 !important;
+}
+
+/* Active pill buttons (zone filters, chart scope tabs, alert/log switchers, SNMP presets) */
+.rz-body button[style*="rgba(20,184,166"],
+.rz-body button[style*="rgba(56,189,248"] {
+    background: #eff6ff !important;
+    border-color: #2563eb !important;
+    color: #1d4ed8 !important;
+}
+
+.rz-body button[style*="rgba(139,92,246"] {
+    background: #eef2ff !important;
+    border-color: #6366f1 !important;
+    color: #3730a3 !important;
 }
 
 .rz-body [style*="color:#ffffff"],
@@ -590,11 +702,18 @@ input[type="file"] { color: #0f172a !important; }
     color: #0f172a !important;
 }
 
-/* Keep white text intact inside solid colored buttons & badges */
+/* Keep white text intact inside solid colored buttons & badges (except inactive SelectBar pills) */
 .rz-body .rz-button:not(.rz-variant-outlined):not(.rz-secondary),
 .rz-body .rz-button:not(.rz-variant-outlined):not(.rz-secondary) *,
 .rz-body .rz-badge:not(.rz-badge-light) {
     color: #ffffff !important;
+}
+
+.rz-body .rz-selectbutton .rz-button:not(.rz-state-active),
+.rz-body .rz-selectbutton .rz-button:not(.rz-state-active) * {
+    background: #ffffff !important;
+    color: #334155 !important;
+    border-color: #cbd5e1 !important;
 }
 
 /* Remap pale cyan/mint/violet/rose inline accents to crisp T1 institutional colors */
@@ -623,13 +742,6 @@ input[type="file"] { color: #0f172a !important; }
 .rz-body [style*="color:#fda4af"],
 .rz-body [style*="color:#fca5a5"] {
     color: #b91c1c !important;
-}
-
-/* SNMP quick-select pill buttons inside white cards */
-.rz-body button[style*="rgba(20,184,166"] {
-    background: #eff6ff !important;
-    border-color: #93c5fd !important;
-    color: #1e40af !important;
 }
 
 /* Dark terminal command boxes (Cisco/MikroTik/PowerShell) keep crisp dark contrast */
