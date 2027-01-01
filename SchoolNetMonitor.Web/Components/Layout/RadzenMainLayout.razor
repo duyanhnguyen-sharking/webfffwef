@@ -60,12 +60,10 @@
                 <RadzenPanelMenuItem Text="Giám sát Hạ tầng" Icon="radar" Expanded="true">
                     <RadzenPanelMenuItem Text="Tổng quan Hạ tầng" Icon="dashboard" Path="/" />
                     <RadzenPanelMenuItem Text="Thiết bị & Dò quét LAN" Icon="devices" Path="/Nodes" />
-                    <RadzenPanelMenuItem Text="Switch / Router SNMP v2c" Icon="router" Path="/SnmpMonitor" />
                     <RadzenPanelMenuItem Text="Kết nối & Lưu lượng Thật" Icon="speed" Path="/Traffic" />
                 </RadzenPanelMenuItem>
 
-                <RadzenPanelMenuItem Text="Proxy & An ninh Mạng" Icon="security" Expanded="true">
-                    <RadzenPanelMenuItem Text="Kiểm tra Proxy & Cổng LAN" Icon="policy" Path="/SecurityAudit" />
+                <RadzenPanelMenuItem Text="An ninh & Phòng thi" Icon="security" Expanded="true">
                     @if (_isAdmin)
                     {
                         <RadzenPanelMenuItem Text="Forward Proxy & Phòng thi" Icon="shield" Path="/ProxyServer" />
@@ -74,26 +72,15 @@
                     <RadzenPanelMenuItem Text="Giám sát An ninh Định kỳ" Icon="verified_user" Path="/SecurityWatchdog" />
                     <RadzenPanelMenuItem Text="Giám sát USB & Phần cứng" Icon="usb" Path="/UsbGuard" />
                     <RadzenPanelMenuItem Text="Radar Wi-Fi & Hotspot" Icon="wifi_tethering" Path="/WifiRadar" />
-                    <RadzenPanelMenuItem Text="Bảo mật Tên miền & Email" Icon="dns" Path="/DomainSecurity" />
-                </RadzenPanelMenuItem>
-
-                <RadzenPanelMenuItem Text="IDS, Syslog & Gói tin" Icon="troubleshoot" Expanded="true">
                     <RadzenPanelMenuItem Text="Phân tích Log & IDS Chữ ký" Icon="article" Path="/LogIds" />
-                    <RadzenPanelMenuItem Text="Trạm Syslog Real-time" Icon="podcasts" Path="/Syslog" />
-                    <RadzenPanelMenuItem Text="Phân tích Gói tin (.pcap)" Icon="hub" Path="/PacketAnalyzer" />
                 </RadzenPanelMenuItem>
 
-                <RadzenPanelMenuItem Text="ML, SLA & Chất lượng" Icon="analytics" Expanded="true">
-                    <RadzenPanelMenuItem Text="Đánh giá Thực nghiệm AI" Icon="psychology" Path="/AiBenchmark" />
-                    <RadzenPanelMenuItem Text="Báo cáo SLA & Uptime" Icon="assessment" Path="/Sla" />
+                <RadzenPanelMenuItem Text="Báo cáo & Vận hành" Icon="analytics" Expanded="true">
                     <RadzenPanelMenuItem Text="Chất lượng Internet (ISP)" Icon="public" Path="/IspQuality" />
-                </RadzenPanelMenuItem>
-
-                <RadzenPanelMenuItem Text="Vận hành & Cấu hình" Icon="tune" Expanded="true">
+                    <RadzenPanelMenuItem Text="Báo cáo SLA & Uptime" Icon="assessment" Path="/Sla" />
                     <RadzenPanelMenuItem Text="Sự cố & Cảnh báo" Icon="notifications_active" Path="/Incidents" />
                     @if (_isAdmin)
                     {
-                        <RadzenPanelMenuItem Text="Cửa sổ Bảo trì" Icon="schedule" Path="/Maintenance" />
                         <RadzenPanelMenuItem Text="Cài đặt Ngưỡng & Telegram" Icon="settings" Path="/Settings" />
                     }
                 </RadzenPanelMenuItem>
@@ -167,15 +154,12 @@
     private static string DetectGroupFromUri(string uri)
     {
         var path = new Uri(uri).AbsolutePath.Trim('/').ToLowerInvariant();
-        if (path.StartsWith("securityaudit") || path.StartsWith("proxyserver") || path.StartsWith("labagents")
-            || path.StartsWith("securitywatchdog") || path.StartsWith("usbguard") || path.StartsWith("wifiradar")
-            || path.StartsWith("domainsecurity"))
+        if (path.StartsWith("proxyserver") || path.StartsWith("labagents")
+            || path.StartsWith("securitywatchdog") || path.StartsWith("usbguard")
+            || path.StartsWith("wifiradar") || path.StartsWith("logids"))
             return "security";
-        if (path.StartsWith("logids") || path.StartsWith("syslog") || path.StartsWith("packetanalyzer"))
-            return "ids";
-        if (path.StartsWith("aibenchmark") || path.StartsWith("sla") || path.StartsWith("ispquality"))
-            return "ml";
-        if (path.StartsWith("incidents") || path.StartsWith("maintenance") || path.StartsWith("settings"))
+        if (path.StartsWith("sla") || path.StartsWith("ispquality")
+            || path.StartsWith("incidents") || path.StartsWith("settings"))
             return "ops";
         return "infra";
     }

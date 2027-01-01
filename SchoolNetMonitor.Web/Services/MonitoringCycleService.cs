@@ -259,7 +259,7 @@ public class MonitoringCycleService
                         _ => "Chưa kiểm tra"
                     },
                     InMaintenance = inMaint,
-                    LastLatencyMs = n.LastLatencyMs,
+                    LastLatencyMs = n.IsEnabled ? n.LastLatencyMs : null,
                     LastCheckedAtVn = n.LastCheckedAt.HasValue
                         ? VietnamTimeHelper.Format(n.LastCheckedAt.Value)
                         : "Chưa chạy"

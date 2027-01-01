@@ -59,14 +59,10 @@ builder.Services.AddSingleton<SecurityWatchdogService>();
 builder.Services.AddSingleton<UsbHardwareGuardService>();
 builder.Services.AddSingleton<WifiRadarService>();
 builder.Services.AddSingleton<LogIdsService>();
-builder.Services.AddSingleton<PacketAnalyzerService>();
 builder.Services.AddSingleton<AnomalyDetectionService>();
-builder.Services.AddSingleton<AiBenchmarkService>();
 builder.Services.AddSingleton<SlaReportService>();
 builder.Services.AddSingleton<IspQualityService>();
 builder.Services.AddSingleton<SchoolNetProxyService>();
-builder.Services.AddSingleton<SyslogCollectorService>();
-builder.Services.AddSingleton<DomainSecurityService>();
 builder.Services.AddSingleton<SnmpMonitorService>();
 builder.Services.AddSingleton<LabAgentService>();
 builder.Services.AddSingleton<RootCauseCorrelationService>();
@@ -80,8 +76,6 @@ builder.Services.AddHostedService<WifiRadarBackgroundService>();
 builder.Services.AddHostedService<IspQualityBackgroundService>();
 builder.Services.AddHostedService<TelegramBotCommandBackgroundService>();
 builder.Services.AddHostedService<SchoolNetProxyHostedService>();
-builder.Services.AddHostedService<SyslogCollectorHostedService>();
-builder.Services.AddHostedService<SnmpAgentHostedService>();
 
 var app = builder.Build();
 

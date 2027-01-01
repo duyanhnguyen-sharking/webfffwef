@@ -2,6 +2,7 @@
 @page "/Nodes/Index"
 @inject SocRoleGuard RoleGuard
 @inject IServiceScopeFactory ScopeFactory
+@inject MonitoringStateService StateService
 @inject RealNetworkInspectorService Inspector
 @inject NotificationService NotificationService
 @inject DialogService DialogService
@@ -344,6 +345,8 @@
             entity.IsEnabled = enabled;
             await db.SaveChangesAsync();
             node.IsEnabled = enabled;
+            var cycle = scope.ServiceProvider.GetRequiredService<MonitoringCycleService>();
+            StateService.PublishSnapshot(await cycle.BuildSnapshotAsync());
             NotificationService.Notify(NotificationSeverity.Info, node.Name, enabled ? "Đã BẬT giám sát." : "Đã TẮT tạm thời.");
         }
     }
@@ -368,6 +371,8 @@
         {
             db.NetworkNodes.Remove(entity);
             await db.SaveChangesAsync();
+            var cycle = scope.ServiceProvider.GetRequiredService<MonitoringCycleService>();
+            StateService.PublishSnapshot(await cycle.BuildSnapshotAsync());
             NotificationService.Notify(NotificationSeverity.Success, "Đã xóa thiết bị", node.Name);
             await LoadNodesAsync();
         }
