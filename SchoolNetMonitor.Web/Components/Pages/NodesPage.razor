@@ -1,3 +1,4 @@
+@page "/thiet-bi"
 @page "/Nodes"
 @page "/Nodes/Index"
 @inject SocRoleGuard RoleGuard
@@ -121,7 +122,7 @@
                             <Template Context="n">
                                 <RadzenStack Orientation="Orientation.Horizontal" Gap="0.35rem">
                                     <RadzenButton Text="Chi tiết" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Info" Variant="Variant.Outlined"
-                                                  Click="@(() => Nav.NavigateTo($"/Nodes/Details/{n.Id}"))" />
+                                                  Click="@(() => Nav.NavigateTo($"/thiet-bi/chi-tiet/{n.Id}"))" />
                                     <AuthorizeView Roles="Admin">
                                         <Authorized>
                                             <RadzenButton Icon="delete" title="Xóa thiết bị" aria-label="Xóa thiết bị" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined"

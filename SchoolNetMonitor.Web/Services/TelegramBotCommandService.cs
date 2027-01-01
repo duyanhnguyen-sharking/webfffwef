@@ -12,6 +12,8 @@ public class TelegramBotCommandService
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly MaintenanceWindowService _maintenanceService;
     private readonly SlaReportService _slaService;
+    private readonly RealNetworkInspectorService _inspector;
+    private readonly LabAgentService _labAgentService;
     private readonly IHubContext<MonitoringHub> _hubContext;
     private readonly object _statusLock = new();
     private readonly Models.TelegramBotRuntimeStatus _runtimeStatus = new();
@@ -20,11 +22,15 @@ public class TelegramBotCommandService
         IServiceScopeFactory scopeFactory,
         MaintenanceWindowService maintenanceService,
         SlaReportService slaService,
+        RealNetworkInspectorService inspector,
+        LabAgentService labAgentService,
         IHubContext<MonitoringHub> hubContext)
     {
         _scopeFactory = scopeFactory;
         _maintenanceService = maintenanceService;
         _slaService = slaService;
+        _inspector = inspector;
+        _labAgentService = labAgentService;
         _hubContext = hubContext;
     }
 
@@ -87,13 +93,15 @@ public class TelegramBotCommandService
 
         return cmd switch
         {
-            "/start" or "/help" => BuildHelpMessage(),
-            "/status" => await HandleStatusAsync(ct),
-            "/scan" => await HandleScanAsync(ct),
-            "/incidents" => await HandleIncidentsAsync(ct),
-            "/resolve" => await HandleResolveAsync(parts.Length > 1 ? parts[1] : string.Empty, ct),
-            "/sla" => await HandleSlaAsync(ct),
-            "/maintenance" => HandleMaintenance(),
+            "/start" or "/help" or "/trogiup" => BuildHelpMessage(),
+            "/status" or "/trangthai" => await HandleStatusAsync(ct),
+            "/traffic" or "/luuluong" => HandleTraffic(),
+            "/phongthi" or "/labagents" or "/maytram" => HandleLabAgents(),
+            "/scan" or "/quetmang" => await HandleScanAsync(ct),
+            "/incidents" or "/suco" => await HandleIncidentsAsync(ct),
+            "/resolve" or "/xuly" => await HandleResolveAsync(parts.Length > 1 ? parts[1] : string.Empty, ct),
+            "/sla" or "/baocao" => await HandleSlaAsync(ct),
+            "/maintenance" or "/baotri" => HandleMaintenance(),
             _ => $"❓ Không hiểu lệnh <code>{WebUtility.HtmlEncode(cmd)}</code>.\n\n" + BuildHelpMessage()
         };
     }
@@ -156,7 +164,55 @@ public class TelegramBotCommandService
             var icon = a.Severity == Models.AlertSeverity.Critical ? "🔴" : "🟡";
             sb.AppendLine($"{icon} <b>#{a.Id}</b> [{a.Severity}] {WebUtility.HtmlEncode(a.Title)} ({VietnamTimeHelper.Format(a.CreatedAt)})");
         }
-        sb.AppendLine("\n💡 Nhắn <code>/resolve &lt;ID&gt;</code> (VD: <code>/resolve " + openAlerts[0].Id + "</code>) để đóng sự cố.");
+        sb.AppendLine("\n💡 Nhắn <code>/xuly &lt;ID&gt;</code> (VD: <code>/xuly " + openAlerts[0].Id + "</code>) để đóng sự cố.");
+        return sb.ToString();
+    }
+
+    private string HandleTraffic()
+    {
+        var t = _inspector.GetTrafficOverview(false);
+        var sb = new StringBuilder();
+        sb.AppendLine("⚡ <b>LƯU LƯỢNG &amp; KẾT NỐI MẠNG THẬT</b>");
+        sb.AppendLine($"• <b>Card mạng:</b> {WebUtility.HtmlEncode(t.Profile.InterfaceName)} (<code>{WebUtility.HtmlEncode(t.Profile.LocalIpAddress)}</code>)");
+        sb.AppendLine($"• <b>Tốc độ hiện tại:</b> ↓ <b>{t.TotalDownloadKBps:0.#} KB/s</b> | ↑ <b>{t.TotalUploadKBps:0.#} KB/s</b>");
+        sb.AppendLine($"• <b>Kết nối TCP đang mở:</b> <b>{t.EstablishedTcpConnections}</b> phiên");
+        if (t.TopRemotePeers.Count > 0)
+        {
+            sb.AppendLine("• <b>Top kết nối ngoài:</b>");
+            foreach (var p in t.TopRemotePeers.Take(5))
+            {
+                var warn = p.IsSuspicious ? " ⚠️" : string.Empty;
+                sb.AppendLine($"  - <code>{WebUtility.HtmlEncode(p.RemoteAddress)}</code>: {p.ConnectionCount} phiên{warn}");
+            }
+        }
+        sb.AppendLine($"• <b>Cập nhật:</b> {VietnamTimeHelper.Format(DateTime.UtcNow)} (Giờ VN)");
+        return sb.ToString();
+    }
+
+    private string HandleLabAgents()
+    {
+        var (ws, _) = _labAgentService.GetSnapshot();
+        var examMode = _labAgentService.IsExamModeEffective();
+        if (ws.Count == 0)
+        {
+            return $"🖥️ <b>MÁY TRẠM PHÒNG THI (0 máy)</b>\n• Chế độ thi: {(examMode ? "🔴 NGHIÊM NGẶT" : "🟢 Thường")}\nChưa có máy trạm nào chạy SchoolNetLabAgent.ps1.";
+        }
+
+        var okCnt = ws.Count(w => w.Status == "Online");
+        var vioCnt = ws.Count(w => w.Status == "Violation");
+        var offCnt = ws.Count(w => w.Status == "Offline");
+        var sb = new StringBuilder();
+        sb.AppendLine($"🖥️ <b>MÁY TRẠM PHÒNG THI ({ws.Count} máy)</b>");
+        sb.AppendLine($"• <b>Chế độ:</b> {(examMode ? "🔴 PHÒNG THI NGHIÊM NGẶT" : "🟢 Phòng Lab thường")}");
+        sb.AppendLine($"• 🟢 Hợp lệ: <b>{okCnt}</b> | 🔴 Vi phạm: <b>{vioCnt}</b> | ⚫ Mất tín hiệu: <b>{offCnt}</b>");
+        foreach (var w in ws.Take(8))
+        {
+            var icon = w.Status == "Violation" ? "🔴" : w.Status == "Online" ? "🟢" : "⚫";
+            var detail = w.Status == "Violation"
+                ? $" — {WebUtility.HtmlEncode(w.ViolationReason)}"
+                : $" ({WebUtility.HtmlEncode(w.IpAddress)})";
+            sb.AppendLine($"{icon} <b>{WebUtility.HtmlEncode(w.SeatCode)}</b> [{WebUtility.HtmlEncode(w.LabRoom)}]{detail}");
+        }
         return sb.ToString();
     }
 
@@ -164,7 +220,7 @@ public class TelegramBotCommandService
     {
         if (!int.TryParse(idArg.TrimStart('#'), out var alertId))
         {
-            return "⚠️ Cú pháp: <code>/resolve &lt;ID&gt;</code> (ví dụ: <code>/resolve 12</code>). Nhắn <code>/incidents</code> để xem mã ID.";
+            return "⚠️ Cú pháp: <code>/xuly &lt;ID&gt;</code> (ví dụ: <code>/xuly 12</code>). Nhắn <code>/suco</code> để xem mã ID.";
         }
 
         using var scope = _scopeFactory.CreateScope();
@@ -224,12 +280,13 @@ public class TelegramBotCommandService
 
     private static string BuildHelpMessage() =>
         "🤖 <b>SchoolNetMonitor — Bot Điều khiển 2 Chiều</b>\n" +
-        "Các lệnh hỗ trợ:\n" +
-        "• <code>/status</code> — Xem nhanh tình trạng mạng & độ trễ\n" +
-        "• <code>/scan</code> — Quét kiểm tra toàn mạng ngay\n" +
-        "• <code>/incidents</code> — Liệt kê các sự cố đang mở\n" +
-        "• <code>/resolve &lt;ID&gt;</code> — Đánh dấu xử lý xong sự cố\n" +
-        "• <code>/sla</code> — Xem Uptime %, MTTD, MTTR 7 ngày\n" +
-        "• <code>/maintenance</code> — Xem lịch bảo trì đang hiệu lực\n" +
-        "• <code>/help</code> — Hiển thị hướng dẫn này";
+        "Các lệnh Tiếng Việt không dấu:\n" +
+        "• <code>/trangthai</code> — Xem nhanh tình trạng toàn mạng\n" +
+        "• <code>/luuluong</code> — Xem tốc độ mạng (KB/s) &amp; kết nối TCP\n" +
+        "• <code>/phongthi</code> — Xem máy trạm phòng thi (USB / Proxy)\n" +
+        "• <code>/quetmang</code> — Quét kiểm tra toàn mạng ngay\n" +
+        "• <code>/suco</code> — Liệt kê các sự cố đang mở\n" +
+        "• <code>/xuly &lt;ID&gt;</code> — Xác nhận xử lý xong sự cố\n" +
+        "• <code>/baocao</code> — Xem báo cáo Uptime SLA 7 ngày\n" +
+        "• <code>/trogiup</code> — Hiển thị danh sách lệnh này";
 }

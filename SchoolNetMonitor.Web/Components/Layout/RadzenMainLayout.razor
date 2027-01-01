@@ -30,7 +30,7 @@
             <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem" Wrap="FlexWrap.Wrap">
                 <RadzenButton Text="Quét Hệ thống" Icon="radar" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Primary"
                               IsBusy="_quickScanning" Click="RunQuickSystemScanAsync" />
-                <a href="/Incidents" class="soc-health-chip @HealthChipClass" style="text-decoration:none;">
+                <a href="/su-co" class="soc-health-chip @HealthChipClass" style="text-decoration:none;">
                     <span class="soc-live-dot" style="@HealthDotStyle"></span>
                     <span>@HealthChipText</span>
                 </a>
@@ -59,35 +59,35 @@
             <RadzenPanelMenu Multiple="true">
                 <RadzenPanelMenuItem Text="Giám sát Hạ tầng" Icon="radar" Expanded="true">
                     <RadzenPanelMenuItem Text="Tổng quan Hạ tầng" Icon="dashboard" Path="/" />
-                    <RadzenPanelMenuItem Text="Thiết bị & Dò quét LAN" Icon="devices" Path="/Nodes" />
-                    <RadzenPanelMenuItem Text="Kết nối & Lưu lượng Thật" Icon="speed" Path="/Traffic" />
+                    <RadzenPanelMenuItem Text="Thiết bị & Dò quét LAN" Icon="devices" Path="/thiet-bi" />
+                    <RadzenPanelMenuItem Text="Kết nối & Lưu lượng Thật" Icon="speed" Path="/luu-luong" />
                 </RadzenPanelMenuItem>
 
                 <RadzenPanelMenuItem Text="An ninh & Phòng thi" Icon="security" Expanded="true">
                     @if (_isAdmin)
                     {
-                        <RadzenPanelMenuItem Text="Forward Proxy & Phòng thi" Icon="shield" Path="/ProxyServer" />
+                        <RadzenPanelMenuItem Text="Forward Proxy & Phòng thi" Icon="shield" Path="/proxy-phong-thi" />
                     }
-                    <RadzenPanelMenuItem Text="Máy trạm Phòng thi (Agent)" Icon="desktop_windows" Path="/LabAgents" />
-                    <RadzenPanelMenuItem Text="Giám sát An ninh Định kỳ" Icon="verified_user" Path="/SecurityWatchdog" />
-                    <RadzenPanelMenuItem Text="Giám sát USB & Phần cứng" Icon="usb" Path="/UsbGuard" />
-                    <RadzenPanelMenuItem Text="Radar Wi-Fi & Hotspot" Icon="wifi_tethering" Path="/WifiRadar" />
-                    <RadzenPanelMenuItem Text="Phân tích Log & IDS Chữ ký" Icon="article" Path="/LogIds" />
+                    <RadzenPanelMenuItem Text="Máy trạm Phòng thi (Agent)" Icon="desktop_windows" Path="/may-phong-thi" />
+                    <RadzenPanelMenuItem Text="Giám sát An ninh Định kỳ" Icon="verified_user" Path="/an-ninh-lan" />
+                    <RadzenPanelMenuItem Text="Giám sát USB & Phần cứng" Icon="usb" Path="/giam-sat-usb" />
+                    <RadzenPanelMenuItem Text="Radar Wi-Fi & Hotspot" Icon="wifi_tethering" Path="/radar-wifi" />
+                    <RadzenPanelMenuItem Text="Phân tích Log & IDS Chữ ký" Icon="article" Path="/phan-tich-log" />
                 </RadzenPanelMenuItem>
 
                 <RadzenPanelMenuItem Text="Báo cáo & Vận hành" Icon="analytics" Expanded="true">
-                    <RadzenPanelMenuItem Text="Chất lượng Internet (ISP)" Icon="public" Path="/IspQuality" />
-                    <RadzenPanelMenuItem Text="Báo cáo SLA & Uptime" Icon="assessment" Path="/Sla" />
-                    <RadzenPanelMenuItem Text="Sự cố & Cảnh báo" Icon="notifications_active" Path="/Incidents" />
+                    <RadzenPanelMenuItem Text="Chất lượng Internet (ISP)" Icon="public" Path="/chat-luong-mang" />
+                    <RadzenPanelMenuItem Text="Báo cáo SLA & Uptime" Icon="assessment" Path="/bao-cao-sla" />
+                    <RadzenPanelMenuItem Text="Sự cố & Cảnh báo" Icon="notifications_active" Path="/su-co" />
                     @if (_isAdmin)
                     {
-                        <RadzenPanelMenuItem Text="Cài đặt Ngưỡng & Telegram" Icon="settings" Path="/Settings" />
+                        <RadzenPanelMenuItem Text="Cài đặt Ngưỡng & Telegram" Icon="settings" Path="/cai-dat" />
                     }
                 </RadzenPanelMenuItem>
             </RadzenPanelMenu>
         </div>
 
-        <a href="/Incidents" class="soc-sidebar-footer" style="text-decoration:none;">
+        <a href="/su-co" class="soc-sidebar-footer" style="text-decoration:none;">
             <span class="soc-sidebar-footer-icon">
                 <RadzenIcon Icon="verified_user" style="font-size:18px;" />
             </span>
@@ -154,12 +154,17 @@
     private static string DetectGroupFromUri(string uri)
     {
         var path = new Uri(uri).AbsolutePath.Trim('/').ToLowerInvariant();
-        if (path.StartsWith("proxyserver") || path.StartsWith("labagents")
-            || path.StartsWith("securitywatchdog") || path.StartsWith("usbguard")
-            || path.StartsWith("wifiradar") || path.StartsWith("logids"))
+        if (path.StartsWith("proxy-phong-thi") || path.StartsWith("chan-web") || path.StartsWith("proxyserver")
+            || path.StartsWith("may-phong-thi") || path.StartsWith("phong-thi") || path.StartsWith("labagents")
+            || path.StartsWith("an-ninh-lan") || path.StartsWith("securitywatchdog")
+            || path.StartsWith("giam-sat-usb") || path.StartsWith("usbguard")
+            || path.StartsWith("radar-wifi") || path.StartsWith("wifiradar")
+            || path.StartsWith("phan-tich-log") || path.StartsWith("logids"))
             return "security";
-        if (path.StartsWith("sla") || path.StartsWith("ispquality")
-            || path.StartsWith("incidents") || path.StartsWith("settings"))
+        if (path.StartsWith("bao-cao-sla") || path.StartsWith("sla")
+            || path.StartsWith("chat-luong-mang") || path.StartsWith("ispquality")
+            || path.StartsWith("su-co") || path.StartsWith("incidents")
+            || path.StartsWith("cai-dat") || path.StartsWith("settings"))
             return "ops";
         return "infra";
     }

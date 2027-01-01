@@ -27,6 +27,7 @@ public class AuthController : Controller
     /// Trang đăng nhập HTML thuần độc lập (không nạp blazor.web.js trước khi có Cookie)
     /// để sau khi đăng nhập trình duyệt mở kết nối WebSocket SignalR /_blazor mới 100% có hiệu lực tương tác.
     /// </summary>
+    [HttpGet("/dang-nhap")]
     [HttpGet("/Login")]
     [HttpGet("/AccessDenied")]
     public IActionResult LoginPage(
@@ -260,7 +261,7 @@ public class AuthController : Controller
             <body>
                 <div class="login-grid">
                     <section class="left-pane">
-                        <a class="brand-stack" href="/Login">
+                        <a class="brand-stack" href="/dang-nhap">
                             <img src="/images/hvktcnan-logo.png" alt="Logo Học viện" width="42" height="42" style="display:block; object-fit:contain;" />
                             <div class="brand-word">SCHOOLNET MONITOR <span>SOC</span></div>
                         </a>
@@ -403,14 +404,14 @@ public class AuthController : Controller
             }
 
             _logger.LogWarning("SOC Auth: Rejected login POST with missing/expired CSRF token from IP {ClientIp}.", clientIp);
-            return Redirect($"/Login?error=3&returnUrl={Uri.EscapeDataString(safeRet)}");
+            return Redirect($"/dang-nhap?error=3&returnUrl={Uri.EscapeDataString(safeRet)}");
         }
 
         var (allowed, activeRetrySeconds, _) = _authService.CheckLoginAllowed(clientIp);
         if (!allowed)
         {
             _logger.LogWarning("SOC Auth: Blocked login attempt from locked IP {ClientIp} (retry in {RetrySeconds}s).", clientIp, activeRetrySeconds);
-            return Redirect($"/Login?error=2&retry={activeRetrySeconds}&returnUrl={Uri.EscapeDataString(safeRet)}");
+            return Redirect($"/dang-nhap?error=2&retry={activeRetrySeconds}&returnUrl={Uri.EscapeDataString(safeRet)}");
         }
 
         var account = _authService.ValidateCredentials(username, password);
@@ -426,10 +427,10 @@ public class AuthController : Controller
 
             if (isNowLocked)
             {
-                return Redirect($"/Login?error=2&retry={retrySeconds}&returnUrl={Uri.EscapeDataString(safeRet)}");
+                return Redirect($"/dang-nhap?error=2&retry={retrySeconds}&returnUrl={Uri.EscapeDataString(safeRet)}");
             }
 
-            return Redirect($"/Login?error=1&rem={remaining}&returnUrl={Uri.EscapeDataString(safeRet)}");
+            return Redirect($"/dang-nhap?error=1&rem={remaining}&returnUrl={Uri.EscapeDataString(safeRet)}");
         }
 
         _authService.RecordLoginSuccess(clientIp);
@@ -463,7 +464,7 @@ public class AuthController : Controller
     public async Task<IActionResult> Logout()
     {
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-        return Redirect("/Login");
+        return Redirect("/dang-nhap");
     }
 
     private static string NormalizeReturnUrl(string? returnUrl)
@@ -472,6 +473,7 @@ public class AuthController : Controller
             || !returnUrl.StartsWith('/')
             || returnUrl.StartsWith("//")
             || returnUrl.StartsWith("/Login", StringComparison.OrdinalIgnoreCase)
+            || returnUrl.StartsWith("/dang-nhap", StringComparison.OrdinalIgnoreCase)
             || returnUrl.StartsWith("/AccessDenied", StringComparison.OrdinalIgnoreCase))
         {
             return "/";

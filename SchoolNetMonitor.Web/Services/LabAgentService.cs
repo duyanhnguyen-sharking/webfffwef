@@ -350,17 +350,30 @@ public class LabAgentService
             "@ -ErrorAction SilentlyContinue
             [System.Net.ServicePointManager]::CertificatePolicy = New-Object TrustAllCertsPolicy
             [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
+            # Gửi heartbeat trực tiếp về máy chủ SOC (bỏ qua System Proxy :8888 để không bị vòng lặp Proxy)
+            [System.Net.WebRequest]::DefaultWebProxy = New-Object System.Net.WebProxy
 
             Write-Host "[SchoolNetMonitor LabAgent] Đang bảo vệ máy $SeatCode ($LabRoom) -> $ServerUrl ..." -ForegroundColor Cyan
 
             while ($true) {
                 try {
-                    # 1. Đọc danh sách USB lưu trữ rời (Chỉ đọc an toàn qua DriveInfo)
+                    # 1. Đọc danh sách USB lưu trữ rời (cả USB rời Removable lẫn ổ cứng USB / USB ảo VirtualBox)
                     $usbDrives = [System.IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Removable' }
                     $usbCount = @($usbDrives).Count
                     $usbSummary = ($usbDrives | ForEach-Object {
                         if ($_.IsReady) { "$($_.Name) ($($_.VolumeLabel) $([math]::Round($_.TotalSize/1GB,1))GB)" } else { "$($_.Name)" }
                     }) -join ", "
+
+                    if ($usbCount -eq 0) {
+                        $usbDisks = @(Get-CimInstance Win32_DiskDrive -ErrorAction SilentlyContinue | Where-Object { $_.InterfaceType -eq 'USB' })
+                        if ($usbDisks.Count -gt 0) {
+                            $usbCount = $usbDisks.Count
+                            $usbSummary = ($usbDisks | ForEach-Object {
+                                $gb = if ($_.Size) { "$([math]::Round($_.Size/1GB,2))GB" } else { "USB" }
+                                "$($_.Model) ($gb)"
+                            }) -join ", "
+                        }
+                    }
 
                     # 2. Kiểm tra cáp chia mạng 4G Điện thoại (USB RNDIS)
                     $rndis = [System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() |

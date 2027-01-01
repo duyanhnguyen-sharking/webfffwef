@@ -1,3 +1,5 @@
+@page "/may-phong-thi"
+@page "/phong-thi"
 @page "/LabAgents"
 @page "/LabAgents/Index"
 @implements IDisposable
@@ -68,33 +70,27 @@
     </RadzenColumn>
 </RadzenRow>
 
-<!-- QUICK DEMO SIMULATOR & DEPLOYMENT GUIDE -->
+<!-- REAL AGENT DEPLOYMENT GUIDE -->
 <RadzenCard class="rz-mb-4">
     <div class="soc-panel-header">
         <span class="soc-panel-title">
-            <RadzenIcon Icon="science" style="font-size:18px; color:#2dd4bf;" />
-            <span>Kiểm thử Nhanh Luồng Tín hiệu Máy Phòng Thi &amp; Hướng dẫn Triển khai Agent</span>
+            <RadzenIcon Icon="terminal" style="font-size:18px; color:#1d4ed8;" />
+            <span>Hướng dẫn Triển khai LabAgent Thật trên Máy Trạm Windows</span>
         </span>
         @if (_workstations.Count > 0)
         {
-            <RadzenButton Text="Dọn danh sách mẫu" Icon="delete_sweep" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Click="ClearAll" />
+            <RadzenButton Text="Xóa danh sách máy" Icon="delete_sweep" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" Click="ClearAll" />
         }
     </div>
 
-    <RadzenStack Orientation="Orientation.Horizontal" Wrap="FlexWrap.Wrap" Gap="0.5rem" class="rz-mb-3">
-        <RadzenButton Text="1. Máy PC-01 (VLAN 20 • An toàn + Bật Proxy :8888)" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Success"
-                      Click="@(() => SimulateAgentAsync("safe"))" />
-        <RadzenButton Text="2. Máy PC-15 (VLAN 20 • Cắm trộm USB Kingston 32GB!)" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Danger"
-                      Click="@(() => SimulateAgentAsync("usb"))" />
-        <RadzenButton Text="3. Máy PC-08 (VLAN 20 • Tự tắt Proxy :8888 để lách luật!)" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Warning"
-                      Click="@(() => SimulateAgentAsync("proxy_off"))" />
-        <RadzenButton Text="4. Máy Lab C302-PC04 (VLAN 30 • Cắm cáp 4G RNDIS!)" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Danger"
-                      Click="@(() => SimulateAgentAsync("rndis"))" />
-    </RadzenStack>
+    <div class="soc-muted rz-mb-2" style="font-size:12px; line-height:1.6;">
+        <strong>Bước 1:</strong> Bấm <strong>Tải Script LabAgent (.ps1)</strong> ở góc trên và copy sang máy tính phòng thi (cùng mạng Wi-Fi/LAN).
+        <strong>Bước 2:</strong> Mở PowerShell tại thư mục chứa tệp và chạy lệnh bên dưới <em>(hoặc lưu thành tệp <code>.bat</code> thả vào <code>Win+R → shell:startup</code> để tự chạy ngầm khi bật máy)</em>.
+    </div>
 
     <div style="font-size:12px; color:#cbd5e1; background:#070c1a; border:1px solid rgba(56,189,248,0.22); border-radius:9px; padding:10px 12px; line-height:1.65;">
-        <div><strong>• Lệnh chạy LabAgent thật trên bất kỳ máy Windows phòng Lab nào:</strong></div>
-        <code>powershell -ExecutionPolicy Bypass -File .\SchoolNetLabAgent.ps1 -ServerUrl "@_serverBaseUrl" -ApiKey "@_cfg.SharedApiKey" -LabRoom "Phòng Lab B201" -SeatCode "PC-01" -VlanId 20</code>
+        <div><strong>• Lệnh chạy LabAgent thật trên máy Windows phòng thi:</strong></div>
+        <code>powershell -ExecutionPolicy Bypass -File .\SchoolNetLabAgent.ps1 -ServerUrl "@_serverBaseUrl" -ApiKey "@_cfg.SharedApiKey" -LabRoom "Phòng 01" -SeatCode "MAY-01"</code>
     </div>
 </RadzenCard>
 
@@ -103,7 +99,7 @@
         <RadzenTabsItem Text="@($"1. Sơ đồ Máy trạm Phòng thi ({_workstations.Count})")" Icon="desktop_windows">
             <RadzenCard class="rz-mt-3">
                 <RadzenDataGrid Data="@_workstations" TItem="LabWorkstationState" AllowSorting="true" AllowPaging="true" PageSize="15"
-                                Density="Density.Compact" EmptyText="Chưa có máy trạm nào gửi tín hiệu. Hãy chạy SchoolNetLabAgent.ps1 trên máy con hoặc bấm các nút Kiểm thử ở trên.">
+                                Density="Density.Compact" EmptyText="Chưa có máy trạm nào kết nối. Hãy chạy SchoolNetLabAgent.ps1 trên máy con cùng mạng LAN/Wi-Fi.">
                     <Columns>
                         <RadzenDataGridColumn Property="Status" Title="Trạng thái" Width="130px">
                             <Template Context="w">
@@ -293,84 +289,9 @@
 
     private async Task ClearAll()
     {
-        if (!await RoleGuard.EnsureAdminAsync("dọn danh sách máy trạm")) return;
+        if (!await RoleGuard.EnsureAdminAsync("xóa danh sách máy trạm")) return;
         AgentService.ClearAll();
         Reload();
-    }
-
-    private async Task SimulateAgentAsync(string scenario)
-    {
-        if (!await RoleGuard.EnsureAdminAsync("chạy mô phỏng tín hiệu phòng thi")) return;
-        if (!_cfg.ExamStrictMode && scenario == "proxy_off")
-        {
-            _cfg.ExamStrictMode = true;
-            AgentService.SaveSettings(_cfg);
-        }
-
-        var dto = scenario switch
-        {
-            "usb" => new LabAgentHeartbeatDto
-            {
-                LabRoom = "Phòng Lab B201",
-                SeatCode = "Bàn 15 (PC-15)",
-                VlanId = 20,
-                Hostname = "LAB201-PC15",
-                IpAddress = "192.168.20.15",
-                MacAddress = "D8-50-E6-20-15-AA",
-                OsUser = "SV_20225104",
-                SystemProxyEnabled = true,
-                SystemProxyServer = $"{_lanIp}:{_cfg.ExpectedProxyPort}",
-                RemovableUsbCount = 1,
-                UsbSummary = "E:\\ (KINGSTON 32.0GB)"
-            },
-            "proxy_off" => new LabAgentHeartbeatDto
-            {
-                LabRoom = "Phòng Lab B201",
-                SeatCode = "Bàn 08 (PC-08)",
-                VlanId = 20,
-                Hostname = "LAB201-PC08",
-                IpAddress = "192.168.20.8",
-                MacAddress = "D8-50-E6-20-08-BB",
-                OsUser = "SV_20225089",
-                SystemProxyEnabled = false,
-                SystemProxyServer = "",
-                RemovableUsbCount = 0
-            },
-            "rndis" => new LabAgentHeartbeatDto
-            {
-                LabRoom = "Phòng Lab C302",
-                SeatCode = "Bàn 04 (PC-04)",
-                VlanId = 30,
-                Hostname = "LAB302-PC04",
-                IpAddress = "192.168.30.4",
-                MacAddress = "3C-D9-2B-30-04-CC",
-                OsUser = "SV_20225312",
-                SystemProxyEnabled = true,
-                SystemProxyServer = $"{_lanIp}:{_cfg.ExpectedProxyPort}",
-                RemovableUsbCount = 0,
-                UsbRndisDetected = true
-            },
-            _ => new LabAgentHeartbeatDto
-            {
-                LabRoom = "Phòng Lab B201",
-                SeatCode = "Bàn 01 (PC-01)",
-                VlanId = 20,
-                Hostname = "LAB201-PC01",
-                IpAddress = "192.168.20.1",
-                MacAddress = "D8-50-E6-20-01-01",
-                OsUser = "SV_20225001",
-                SystemProxyEnabled = true,
-                SystemProxyServer = $"{_lanIp}:{_cfg.ExpectedProxyPort}",
-                RemovableUsbCount = 0
-            }
-        };
-
-        var ws = await AgentService.ProcessHeartbeatAsync(dto, dto.IpAddress);
-        Reload();
-        NotificationService.Notify(
-            ws.Status == "Violation" ? NotificationSeverity.Error : NotificationSeverity.Success,
-            $"{ws.LabRoom} • {ws.SeatCode}",
-            ws.Status == "Violation" ? ws.ViolationReason : "Tín hiệu hợp lệ: 0 USB rời, Proxy phòng thi hoạt động chuẩn.");
     }
 
     public void Dispose()
